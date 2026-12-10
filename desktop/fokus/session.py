@@ -1,0 +1,129 @@
+"""Una sesión de trabajo: lectura → adaptador (JSON) → reglas → persistencia.
+
+No depende de Qt: la interfaz llama a tick() una vez por segundo.
+"""
+from __future__ import annotations
+
+from collections import deque
+from dataclasses import dataclass, field
+from datetime import datetime
+
+from .fatigue import fatigue_score
+from .model import ALERTS, Reading, Settings
+from .rules import Pomodoro, RuleEngine
+from .storage import Store
+
+MEASURE_EVERY_S = 5
+
+
+@dataclass
+class TickResult:
+    payload: dict
+    raised: list[str] = field(default_factory=list)
+    away: bool = False
+    why: list[str] = field(default_factory=list)
+    returned_after: float | None = None
+    break_over: bool = False
+
+
+class Session:
+    def __init__(self, store: Store, settings: Settings, mode: str, start: datetime):
+        self.store = store
+        self.settings = settings
+        self.mode = mode
+        self.start = start
+        self.id = store.start_session(start, mode)
+        self.sec = 0
+        self.pomo = Pomodoro(settings.pomo_min, settings.break_min)
+        self.rules = RuleEngine()
+        self.counts = {k: 0 for k in ALERTS}
+        self.alerts: list[tuple[str, datetime]] = []
+        self.series: deque[float | None] = deque(maxlen=180)
+        self.n = self.fav = 0
+        self.present_s = self.away_s = 0
+        self.away_since: float | None = None
+        self.streak = 0
+        self.fs: float | None = None
+        self.ema: dict[str, float | None] = {}
+        self.paused = False
+
+    def _smooth(self, key: str, v: float | None) -> float | None:
+        if v is None:
+            self.ema[key] = None
+            return None
+        prev = self.ema.get(key)
+        self.ema[key] = v if prev is None else prev * 0.6 + v * 0.4
+        return self.ema[key]
+
+    def tick(self, r: Reading, now: float, wall: datetime) -> TickResult:
+        s = self.settings
+        self.sec += 1
+        raised: list[str] = []
+        res = TickResult(payload={})
+
+        ev = self.pomo.tick()
+        if ev == "break":
+            raised.append("brk")
+        elif ev == "work":
+            res.break_over = True
+
+        if r.present:
+            self.present_s += 1
+            self.streak += 1
+            if self.away_since is not None and now - self.away_since >= 60:
+                res.returned_after = now - self.away_since
+            self.away_since = None
+        else:
+            self.away_s += 1
+            if self.away_since is None:
+                self.away_since = now
+        res.away = self.away_since is not None and now - self.away_since >= s.away_s
+        if res.away:
+            self.streak = 0
+
+        dist, light, post = (self._smooth("d", r.dist), self._smooth("l", r.light), self._smooth("p", r.post))
+        f = r.fatigue
+        p = {
+            "sessionId": self.id, "capturedAt": wall.astimezone().isoformat(timespec="seconds"),
+            "sourceMode": self.mode, "present": r.present,
+            "distanceCm": None if dist is None else round(dist, 1),
+            "lightEstimate": None if light is None else round(light),
+            "postureScore": None if post is None else round(post),
+            "fatigueScore": None, "eyesClosedSec": None, "perclos": None, "blinkRate": None,
+            "blinkMs": None, "longBlinksMin": None, "microsleeps5m": None, "yawns5m": None, "nods5m": None,
+            "qualityFlags": dict(r.flags),
+        }
+        if f is not None and not f.calib_left:
+            score, res.why = fatigue_score(f, self.streak / 60)
+            self.fs = score if self.fs is None else self.fs * 0.9 + score * 0.1
+            p.update(fatigueScore=round(self.fs), eyesClosedSec=round(f.closed_for, 1), perclos=round(f.perclos),
+                     blinkRate=round(f.blink_rate), blinkMs=round(f.blink_ms),
+                     longBlinksMin=round(f.long_blinks, 1), microsleeps5m=f.micro, yawns5m=f.yawns, nods5m=f.nods)
+            p["qualityFlags"]["eyeDataValid"] = round(f.valid, 2)
+        res.payload = p
+
+        raised += self.rules.evaluate(p, s, now, r.present)
+        self.series.append(p["distanceCm"])
+        if p["postureScore"] is not None:
+            self.n += 1
+            if p["postureScore"] >= s.pos_min:
+                self.fav += 1
+
+        mid = None
+        if raised or self.sec % MEASURE_EVERY_S == 0:
+            mid = self.store.add_measurement(self.id, wall, p)
+        for k in raised:
+            self.counts[k] += 1
+            self.alerts.insert(0, (k, wall))
+            self.store.add_alert(self.id, k, wall, mid)
+        del self.alerts[20:]
+        res.raised = raised
+        return res
+
+    def end(self, wall: datetime) -> dict:
+        if self.sec < 5:
+            self.store.discard_session(self.id)
+            return {"saved": False}
+        fav = round(self.fav / self.n * 100) if self.n else None
+        self.store.end_session(self.id, wall, self.sec, self.present_s, fav)
+        return {"saved": True, "duration_s": self.sec, "alerts": sum(self.counts.values())}

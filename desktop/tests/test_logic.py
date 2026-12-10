@@ -1,0 +1,204 @@
+import random
+from datetime import datetime, timedelta
+from types import SimpleNamespace
+
+import pytest
+
+from fokus.face import analyze, distance_cm, posture_score
+from fokus.fatigue import EyeSample, FatigueTracker, fatigue_level, fatigue_score
+from fokus.model import FatigueReading, Reading, Settings
+from fokus.rules import Pomodoro, RuleEngine
+from fokus.session import Session
+from fokus.sources import SimSource
+from fokus.storage import Store
+
+T0 = datetime(2026, 12, 10, 10, 0, 0)
+
+
+# ---------- reglas ----------
+
+def test_rule_waits_for_persistence_then_respects_cooldown():
+    r = RuleEngine()
+    fired = [t for t in range(0, 200) if r.check("x", 1, True, False, t, 10, 60)]
+    assert fired == [10, 70, 130, 190]
+
+
+def test_rule_hysteresis_keeps_counting_between_thresholds():
+    r = RuleEngine()
+    r.check("x", 1, True, False, 0, 10, 60)            # empieza mal
+    r.check("x", 1, False, False, 5, 10, 60)           # zona intermedia: no resetea
+    assert r.check("x", 1, True, False, 10, 10, 60)    # 10 s desde el inicio → avisa
+
+
+def test_rule_resets_when_clearly_ok_and_on_missing_value():
+    r = RuleEngine()
+    r.check("x", 1, True, False, 0, 10, 60)
+    r.check("x", 1, False, True, 5, 10, 60)
+    assert not r.check("x", 1, True, False, 10, 10, 60)
+    r.check("y", 1, True, False, 0, 10, 60)
+    r.check("y", None, False, False, 5, 10, 60)
+    assert not r.check("y", 1, True, False, 10, 10, 60)
+
+
+def test_watching_reports_progress_until_alert():
+    r = RuleEngine()
+    r.check("x", 1, True, False, 0, 10, 60)
+    assert r.watching("x", 4) == 4
+    r.check("x", 1, True, False, 10, 10, 60)
+    assert r.watching("x", 11) is None
+
+
+def test_pomodoro_cycles():
+    p = Pomodoro(1, 1)
+    events = [e for e in (p.tick() for _ in range(120)) if e]
+    assert events == ["break", "work"]
+
+
+# ---------- cansancio ----------
+
+def _feed(tr, t, seconds, lid=0.1, jaw=0.0, pitch=0.0, fps=10):
+    for i in range(int(seconds * fps)):
+        tr.feed(EyeSample(lid=lid, ear=0.3, jaw=jaw, pitch=pitch, yaw=0.0), t + i / fps)
+    return t + seconds
+
+
+def test_fatigue_needs_baseline_first():
+    tr = FatigueTracker(cal_s=5)
+    _feed(tr, 0, 2)
+    assert tr.reading(2).calib_left == 3
+
+
+def test_blinks_and_long_blinks_are_counted():
+    tr = FatigueTracker(cal_s=2)
+    t = _feed(tr, 0, 3)
+    for _ in range(6):
+        t = _feed(tr, t, 0.2, lid=0.95)   # parpadeo normal
+        t = _feed(tr, t, 2)
+    t = _feed(tr, t, 0.5, lid=0.95)       # parpadeo lento / microsueño
+    t = _feed(tr, t, 1)
+    f = tr.reading(t)
+    assert f.blink_rate > 0
+    assert f.long_blinks > 0
+    assert f.micro == 1
+
+
+def test_looking_down_does_not_count_as_closed_eyes():
+    tr = FatigueTracker(cal_s=2)
+    t = _feed(tr, 0, 3)
+    t = _feed(tr, t, 10, lid=0.9, pitch=25)   # mirando al teclado: párpados bajos
+    f = tr.reading(t)
+    assert f.closed_for == 0
+    assert f.perclos == 0
+    assert f.valid < 0.5
+
+
+def test_continuous_closure_reports_closed_for():
+    tr = FatigueTracker(cal_s=2)
+    t = _feed(tr, 0, 3)
+    t = _feed(tr, t, 3, lid=0.95)
+    assert tr.reading(t).closed_for >= 2.5
+
+
+def test_yawn_and_nod():
+    tr = FatigueTracker(cal_s=2)
+    t = _feed(tr, 0, 3)
+    t = _feed(tr, t, 2, jaw=0.8)                  # bostezo
+    t = _feed(tr, t, 0.5, lid=0.95)               # ojos cerrados...
+    t = _feed(tr, t, 1, lid=0.95, pitch=20)       # ...y cae la cabeza
+    t = _feed(tr, t, 1)                           # vuelve
+    f = tr.reading(t)
+    assert f.yawns == 1
+    assert f.nods == 1
+
+
+def test_fatigue_score_levels():
+    calm, why = fatigue_score(FatigueReading(perclos=3, blink_rate=15, blink_ms=150), 10)
+    assert calm < 5 and why == []
+    tired, why = fatigue_score(FatigueReading(perclos=25, long_blinks=6, blink_ms=420, yawns=3, micro=2, nods=1), 120)
+    assert tired == pytest.approx(100)
+    assert len(why) == 2
+    assert fatigue_level(10) == "Atento" and fatigue_level(80) == "Muy cansado"
+
+
+# ---------- cara ----------
+
+def _landmarks(ipd_px=100, w=640, h=480):
+    pts = [SimpleNamespace(x=0.5, y=0.5) for _ in range(478)]
+    cx, cy = 0.5, 0.45
+    pts[468] = SimpleNamespace(x=cx - ipd_px / 2 / w, y=cy)
+    pts[473] = SimpleNamespace(x=cx + ipd_px / 2 / w, y=cy)
+    pts[1] = SimpleNamespace(x=cx, y=cy + 0.08)
+    pts[10] = SimpleNamespace(x=cx, y=cy - 0.15)
+    pts[152] = SimpleNamespace(x=cx, y=cy + 0.25)
+    for a, b in ((33, 133), (263, 362), (61, 291)):
+        pts[a] = SimpleNamespace(x=cx - 0.05, y=cy)
+        pts[b] = SimpleNamespace(x=cx + 0.05, y=cy)
+    for a, b in ((159, 145), (386, 374)):
+        pts[a] = SimpleNamespace(x=cx, y=cy - 0.01)
+        pts[b] = SimpleNamespace(x=cx, y=cy + 0.01)
+    pts[13] = SimpleNamespace(x=cx, y=cy + 0.15)
+    pts[14] = SimpleNamespace(x=cx, y=cy + 0.16)
+    return pts
+
+
+def test_distance_scales_inversely_with_pupil_distance():
+    cal = {"distance_cm": 60, "ipd_px": 100}
+    assert distance_cm(100, 640, cal) == pytest.approx(60)
+    assert distance_cm(150, 640, cal) == pytest.approx(40)
+    assert distance_cm(100, 640, None) == pytest.approx(0.75 * 640 * 6.3 / 100)   # óptica típica
+
+
+def test_analyze_and_posture():
+    g = analyze(_landmarks(), 640, 480, {"eyeBlinkLeft": 0.1, "eyeBlinkRight": 0.3, "jawOpen": 0.2})
+    assert g["ipd"] == pytest.approx(100)
+    assert g["lid"] == pytest.approx(0.2) and g["jaw"] == 0.2
+    assert posture_score(g, g) == 100
+    closer = analyze(_landmarks(ipd_px=130), 640, 480)
+    assert posture_score(closer, g) < 100
+
+
+# ---------- sesión y almacenamiento ----------
+
+def test_session_raises_stores_and_ends():
+    store = Store()
+    s = Settings(persist_s=3)
+    sess = Session(store, s, "SIMULATED", T0)
+    sim = SimSource(rng=random.Random(1))
+    sim.d = 40   # muy cerca
+    raised = []
+    for i in range(10):
+        r = sess.tick(sim.read(i), i, T0 + timedelta(seconds=i))
+        raised += r.raised
+    assert "dist" in raised
+    assert r.payload["sourceMode"] == "SIMULATED"
+    assert r.payload["fatigueScore"] is not None
+    summary = sess.end(T0 + timedelta(seconds=10))
+    assert summary["saved"]
+    [row] = store.sessions_since(T0 - timedelta(days=1))
+    assert row["counts"]["dist"] >= 1 and row["duration_s"] == 10
+
+
+def test_session_tracks_absence():
+    store = Store()
+    sess = Session(store, Settings(away_s=5), "SIMULATED", T0)
+    away = Reading(None, 50, None, False, None, {})
+    res = [sess.tick(away, i, T0) for i in range(6)]
+    assert not res[3].away and res[5].away
+    assert sess.away_s == 6 and sess.present_s == 0
+
+
+def test_short_session_is_discarded():
+    store = Store()
+    sess = Session(store, Settings(), "SIMULATED", T0)
+    assert sess.end(T0) == {"saved": False}
+    assert store.sessions_since(T0 - timedelta(days=1)) == []
+
+
+def test_settings_roundtrip_and_samples():
+    store = Store()
+    store.save_settings(Settings(min_dist=55, source="cam"))
+    assert store.load_settings().min_dist == 55
+    store.seed_samples_if_empty(T0)
+    assert len(store.sessions_since(T0 - timedelta(days=7))) == 6
+    store.delete_samples()
+    assert not store.has_samples()
