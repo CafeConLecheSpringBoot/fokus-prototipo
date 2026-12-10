@@ -2,7 +2,12 @@
 
 Prototipo funcional de **Fokus (DeskFocus)**, sistema local de ergonomía y productividad. Proyecto de Informática I, Universidad Europea.
 
-Es un único `index.html` sin dependencias que instalar. Muestra las tres pantallas del diseño (panel, configuración y estadísticas) y el contrato JSON que recibiría el backend en `POST /api/v1/readings`.
+El repositorio tiene dos versiones con la misma lógica:
+
+- **Web** (`index.html`, en la raíz): un único archivo sin dependencias que instalar, descrito en este README.
+- **Escritorio** ([`desktop/`](desktop/README.md)): aplicación en Python (PySide6, OpenCV, MediaPipe y SQLite) con ejecutables para macOS, Windows y Linux en la pestaña Releases.
+
+Las dos muestran las tres pantallas del diseño (panel, configuración y estadísticas) y el contrato JSON que recibiría el backend en `POST /api/v1/readings`.
 
 ## Qué mide
 
