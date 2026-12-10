@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fokus prototipo</title>
+<meta name="claude:search" content="Prototipo funcional de Fokus, una app local de ergonomía y productividad. Mide distancia a la pantalla, luz, postura, presencia en el escritorio y señales de sueño o cansancio con la webcam o con datos simulados, avisa con un motor de reglas y lleva un Pomodoro. Tiene panel en vivo, configuración con calibración y estadísticas de sesiones, con barra lateral azul marino y acentos turquesa y naranja.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: herramienta de escritorio sobria, como un producto ya publicado
+   IDEA el panel de Fokus de los mockups de la defensa, pero funcionando
+   PICTURE la gráfica de distancia en vivo con el umbral y la zona de riesgo
+   COLOUR fondo gris azulado de la marca, barra azul marino, turquesa, naranja y rojo de alerta
+   TYPE Public Sans en todo, pesos contrastados
+   LAYOUT barra lateral + contenido; en móvil la barra pasa arriba y todo se apila */
+:root{color-scheme:light dark;--bg:light-dark(#f2f6f9,#0b1724);--card:light-dark(#fff,#12263a);--ink:light-dark(#10263b,#e6eef5);--mute:light-dark(#5d7080,#97abbc);--line:light-dark(#dde6ed,#23394e);--side:light-dark(#0f2c45,#071321);--teal:light-dark(#0f9a91,#2cc2b6);--tealbg:light-dark(#e1f5f2,#123a3a);--orange:light-dark(#e0912a,#f2ab4e);--orbg:light-dark(#fff2e0,#3a2c17);--red:light-dark(#d14f4f,#ef7474);--redbg:light-dark(#fde9e9,#3d1f24);--navy:light-dark(#2a4a68,#8fb2d4);--violet:light-dark(#6a4cc0,#a58cf0);--vibg:light-dark(#eee9fb,#2a2347);--slate:light-dark(#7a8c9c,#a3b5c5)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:100%}
+nav{background:var(--side);color:#dfe9f2;padding:22px 14px;display:flex;flex-direction:column;gap:6px}
+.logo{font-weight:800;font-size:24px;color:#fff;letter-spacing:-.02em;margin:0 8px}
+.logo b{color:#2cc2b6}
+.sub{font-size:12px;color:#8fa9bf;margin:0 8px 18px}
+nav a{color:#c9d8e5;text-decoration:none;padding:10px 12px;border-radius:8px;font-weight:600;font-size:14px}
+nav a:hover{background:#ffffff14}
+nav a.on{background:#1f4a6b;color:#fff}
+.priv{margin-top:auto;font-size:12px;color:#8fa9bf;padding:10px 8px;border-top:1px solid #ffffff1f}
+main{padding:24px max(3vw,16px) 40px;max-width:1240px;width:100%}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:18px}
+h1{font-size:30px;line-height:1.1;letter-spacing:-.02em;margin:0;flex:1 1 auto}
+h2{font-size:16px;margin:0 0 10px}
+.chip{font-size:13px;font-weight:600;padding:5px 10px;border-radius:99px;background:var(--tealbg);color:var(--teal);white-space:nowrap}
+.chip.off{background:var(--line);color:var(--mute)}
+.chip.warn{background:var(--orbg);color:var(--orange)}
+button,.btn{font:600 14px "Public Sans",system-ui,sans-serif;min-height:40px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--teal);border-color:var(--teal);color:#fff}
+button.dan{color:var(--red)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.kpi{border-left:4px solid var(--teal)}
+.kpi.o{border-left-color:var(--orange)}
+.kpi.bad{border-left-color:var(--red);background:var(--redbg)}
+.kpi small{display:block;font-size:12px;font-weight:700;color:var(--mute)}
+.kpi .v{font-size:clamp(26px,3vw,34px);font-weight:800;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:13px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:14px;align-items:start}
+.col{display:grid;gap:14px}
+.fig{position:relative;min-height:300px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:12px "Public Sans",sans-serif;fill:var(--mute)}
+.vid{position:relative;border-radius:10px;overflow:hidden;background:#000;aspect-ratio:4/3}
+.vid video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.vid span{position:absolute;left:8px;bottom:8px;font-size:12px;background:#000a;color:#fff;padding:3px 8px;border-radius:6px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.sl{display:grid;grid-template-columns:7em minmax(0,1fr) 3.5em;align-items:center;gap:8px;margin:6px 0}
+.sl output{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--teal);height:28px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pre button{min-height:34px;font-size:13px;padding:0 10px}
+.al{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.al li{border-radius:8px;padding:8px 10px;background:var(--orbg);font-size:13px}
+.al li.dist{background:var(--tealbg)}
+.al li.post{background:var(--redbg)}
+.al li.brk{background:var(--line)}
+.pre button[aria-pressed=true]{background:var(--vibg);border-color:var(--violet);color:var(--violet)}
+.al li.sleep{background:var(--vibg)}
+.meter{height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--teal);transition:width .6s}
+@media(prefers-reduced-motion:reduce){.meter i{transition:none}}
+.al li.fatigue{background:var(--vibg)}
+#v-panel .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:600px){#v-panel .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.al b{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.al time{font-weight:400;color:var(--mute);white-space:nowrap}
+pre{margin:0;font:12.5px/1.5 ui-monospace,Menlo,monospace;background:var(--bg);border-radius:8px;padding:10px;overflow-x:auto}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:14px}
+.src{display:grid;gap:8px}
+.src label{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
+.src label:has(input:checked){border-color:var(--teal);background:var(--tealbg)}
+.src input{margin-top:4px;accent-color:var(--teal)}
+.src span{font-size:13px;color:var(--mute);display:block}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 7.5em;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.f:last-child{border:0}
+.f span{font-size:13px;color:var(--mute);display:block}
+.f input[type=number]{font:16px "Public Sans",sans-serif;width:100%;min-height:40px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);text-align:right}
+.f input[type=checkbox]{width:22px;height:22px;justify-self:end;accent-color:var(--teal)}
+ol{padding-left:20px;margin:6px 0 10px}
+.bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;align-items:end;height:220px;padding-top:10px}
+.bar{display:flex;flex-direction:column-reverse;height:100%;justify-content:flex-start;gap:2px}
+.bar i{display:block;border-radius:3px}
+.bar em{font-style:normal;font-size:12px;text-align:center;color:var(--mute);font-weight:700}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;font-size:12px;color:var(--mute);text-align:center;margin-top:6px}
+.leg{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--mute);margin-top:10px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+th{font-size:12px;color:var(--mute)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{font-size:11px;font-weight:700;color:var(--orange);margin-left:6px}
+.recs{display:grid;gap:8px}
+.recs div{background:var(--bg);border-radius:8px;padding:10px 12px;font-size:14px}
+.recs b{display:block}
+#toasts{position:fixed;right:16px;bottom:16px;display:grid;gap:8px;z-index:9;max-width:min(360px,calc(100vw - 32px))}
+.toast{background:var(--side);color:#fff;border-left:5px solid var(--orange);border-radius:10px;padding:12px 14px;box-shadow:0 6px 20px #0003;font-size:14px;animation:in .25s ease-out}
+.toast b{display:block}
+@keyframes in{from{transform:translateY(12px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.toast{animation:none}}
+[hidden]{display:none!important}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}nav{flex-direction:row;flex-wrap:wrap;align-items:center;padding:12px 16px}.sub,.priv{display:none}.logo{margin-right:auto}}
+@media(max-width:600px){h1{font-size:24px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);font-size:12px}}
+</style>
+</head>
+<body>
+<div class="app">
+<nav>
+  <div class="logo">fokus<b>.</b></div>
+  <div class="sub">DeskFocus · prototipo</div>
+  <a href="#panel" data-v="panel">Panel principal</a>
+  <a href="#ajustes" data-v="ajustes">Configuración</a>
+  <a href="#estadisticas" data-v="estadisticas">Estadísticas</a>
+  <div class="priv">El vídeo se procesa en el navegador. Solo se generan medidas numéricas.</div>
+</nav>
+<main>
+<section id="v-panel">
+  <div class="head">
+    <h1>Panel principal</h1>
+    <span class="chip off" id="state">Sin sesión</span>
+    <button id="pause" hidden>Pausar</button>
+    <button id="toggle" class="pri">Iniciar sesión de trabajo</button>
+  </div>
+  <div class="kpis">
+    <div class="card kpi" id="k-dist"><small>Distancia</small><div class="v" id="v-dist">–</div><div class="s" id="s-dist">Umbral 60 cm</div></div>
+    <div class="card kpi o" id="k-light"><small>Luz estimada</small><div class="v" id="v-light">–</div><div class="s" id="s-light">Índice 0–100</div></div>
+    <div class="card kpi" id="k-post"><small>Postura</small><div class="v" id="v-post">–</div><div class="s" id="s-post">Estimación visual</div></div>
+    <div class="card kpi o" id="k-pomo"><small>Pomodoro</small><div class="v" id="v-pomo">25:00</div><div class="s" id="s-pomo">Trabajo</div></div>
+    <div class="card kpi" id="k-pres"><small>En el escritorio</small><div class="v" id="v-pres">–</div><div class="s" id="s-pres">Presencia por detección de cara</div></div>
+    <div class="card kpi o" id="k-fat"><small>Cansancio</small><div class="v" id="v-fat">–</div><div class="s" id="s-fat">Ojos, parpadeo, bostezos y cabezadas</div><div class="meter"><i id="fat-bar"></i></div></div>
+  </div>
+  <div class="grid">
+    <div class="col">
+      <div class="card">
+        <h2>Evolución de la distancia · últimos 3 minutos</h2>
+        <div class="fig" id="chart"><svg role="img" aria-label="Distancia a la pantalla en los últimos 3 minutos"></svg></div>
+      </div>
+      <div class="card">
+        <h2>Lo que recibe el backend</h2>
+        <pre id="payload">Inicia una sesión para ver la lectura enviada.</pre>
+        <p class="note">Es el mismo JSON con webcam, simulación o ESP32: cambiar de fuente no toca las reglas ni la persistencia (RNF-04). En este prototipo, el motor de reglas corre en el navegador.</p>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" id="src-card">
+        <h2 id="src-title">Fuente de datos</h2>
+        <div id="cam-box" hidden><div class="vid"><video id="vid" muted playsinline></video><span id="cam-st">Cámara apagada</span></div><p class="note" id="cam-info">Ojos y boca se analizan en cada fotograma, sin guardar imágenes.</p></div>
+        <div id="sim-box">
+          <div class="sl"><label for="sd">Distancia</label><input type="range" id="sd" min="30" max="100" value="64"><output id="od">64 cm</output></div>
+          <div class="sl"><label for="sl">Luz</label><input type="range" id="sl" min="0" max="100" value="58"><output id="ol">58</output></div>
+          <div class="sl"><label for="sp">Postura</label><input type="range" id="sp" min="0" max="100" value="86"><output id="op">86</output></div>
+          <div class="pre"><button data-p="64,58,86">Correcto</button><button data-p="42,58,80">Muy cerca</button><button data-p="62,18,84">Poca luz</button><button data-p="60,55,40">Encorvado</button><button data-s="away">Ausente</button><button data-s="drowsy">Somnoliento</button><button data-s="sleep">Ojos cerrados</button><button data-s="yawn">Bostezo</button><button data-s="nod">Cabezada</button></div>
+          <p class="note" id="sim-note">Mueve los controles o pulsa un escenario. Un aviso salta cuando el problema dura 10 s; ojos cerrados avisa a los 2 s; Somnoliento, bostezos y cabezadas suben la puntuación de cansancio. Correcto lo devuelve todo a la normalidad.</p>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Alertas recientes</h2>
+        <ul class="al" id="alerts"></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="v-ajustes" hidden>
+  <div class="head"><h1>Configuración</h1><button class="dan" id="reset">Restablecer valores</button></div>
+  <div class="two" style="margin-top:0">
+    <div class="card">
+      <h2>Fuente de datos preferida</h2>
+      <div class="src" id="srcs">
+        <label><input type="radio" name="src" value="cam"><div><b>Webcam del equipo</b><span>Modo previsto. Landmarks faciales con MediaPipe, en local. Necesita permiso de cámara.</span></div></label>
+        <label><input type="radio" name="src" value="sim"><div><b>Simulación</b><span>Para demostrar y probar las reglas sin cámara.</span></div></label>
+        <label><input type="radio" name="src" value="esp"><div><b>ESP32 + sensores</b><span>Alternativa. Aquí se simula: HC-SR04, LDR y flexor.</span></div></label>
+      </div>
+      <h2 style="margin-top:18px">Calibración</h2>
+      <ol>
+        <li>Pon la fuente en Webcam e inicia una sesión.</li>
+        <li>Siéntate recto a una distancia medida con flexómetro.</li>
+        <li>Escribe esa distancia y pulsa Calibrar.</li>
+      </ol>
+      <div class="f"><div><b>Distancia medida</b><span>En el momento de calibrar</span></div><input type="number" id="caldist" min="30" max="120" value="60"></div>
+      <div class="head" style="margin:10px 0 0"><button class="pri" id="calib">Calibrar ahora</button><span class="chip off" id="calst">Sin calibrar</span></div>
+      <p class="note">Sin calibrar, la distancia se calcula con una óptica típica de webcam y puede fallar en varios centímetros (riesgo R1).</p>
+    </div>
+    <div class="card">
+      <h2>Umbrales configurables</h2>
+      <div id="fields"></div>
+    </div>
+  </div>
+</section>
+
+<section id="v-estadisticas" hidden>
+  <div class="head"><h1>Estadísticas</h1><span class="chip off">Últimos 7 días</span><button id="clrs">Borrar ejemplos</button></div>
+  <div class="kpis">
+    <div class="card kpi"><small>Tiempo registrado</small><div class="v" id="st-time">–</div><div class="s" id="st-ses">–</div></div>
+    <div class="card kpi o"><small>Número de alertas</small><div class="v" id="st-al">–</div><div class="s" id="st-alh">–</div></div>
+    <div class="card kpi"><small>Postura favorable</small><div class="v" id="st-pos">–</div><div class="s">Lecturas sobre el umbral</div></div>
+  </div>
+  <div class="grid">
+    <div class="card"><h2>Alertas por día</h2><div class="bars" id="bars"></div><div class="days" id="days"></div><div class="leg" id="leg"></div></div>
+    <div class="card"><h2>Recomendaciones</h2><div class="recs" id="recs"></div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h2>Sesiones</h2><div class="scroll"><table class="stack"><thead><tr><th>Inicio</th><th>Fuente</th><th class="n">Duración</th><th class="n">Alertas</th><th class="n">Postura</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <p class="note" id="samplenote">Las sesiones marcadas como ejemplo son datos de demostración, no mediciones reales.</p></div>
+</section>
+</main>
+</div>
+<div id="toasts" aria-live="polite"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const KEY='fokus.v1';
+const DEF={minDist:60,minLight:35,posMin:70,pomo:25,brk:5,persist:10,cooldown:60,sleepSec:2,fatMax:60,awaySec:30,alerts:true,sound:true};
+const T={dist:{n:'Distancia',c:'var(--teal)',m:'Demasiado cerca de la pantalla',r:'Aléjate hasta unos 60 cm o más.'},light:{n:'Iluminación',c:'var(--orange)',m:'Luz insuficiente',r:'Enciende una luz o acércate a una ventana.'},post:{n:'Postura',c:'var(--red)',m:'Postura mantenida incorrecta',r:'Endereza la espalda y sube la cabeza.'},brk:{n:'Descanso',c:'var(--navy)',m:'Toca descanso',r:'Levántate y estira unos minutos.'},sleep:{n:'Sueño',c:'var(--violet)',m:'¿Te estás durmiendo?',r:'Llevas los ojos cerrados varios segundos. Levántate, bebe agua o para un momento.'},fatigue:{n:'Cansancio',c:'var(--slate)',m:'Señales de cansancio',r:'Párpados pesados o bostezos seguidos. Haz una pausa de 5 minutos.'}};
+const RULES=['dist','light','post','sleep','fatigue'];
+const SRC={cam:{mode:'WEBCAM',t:'Webcam · procesamiento local'},sim:{mode:'SIMULATED',t:'Simulación'},esp:{mode:'ESP32',t:'ESP32 + sensores (simulado)'}};
+const day=864e5;
+function seed(){const out=[],now=new Date();const d=[[3,1,2,1,108,82],[5,2,1,3,135,74],[2,0,1,2,96,88],[6,3,4,4,152,69],[1,1,0,1,64,91],[4,2,2,2,121,79]];
+  d.forEach((r,i)=>{const t=new Date(now.getFullYear(),now.getMonth(),now.getDate()-6+i,9+i%3,15).getTime();out.push({start:t,sec:r[4]*60,src:i%4==3?'ESP32':'WEBCAM',counts:{dist:r[0],light:r[1],post:r[2],brk:r[3]},fav:r[5],pres:Math.round(r[4]*60*(.84+i%3*.05)),sample:true})});return out}
+let st={settings:{...DEF},cal:null,source:'sim',history:null};
+try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j)st={...st,...j,settings:{...DEF,...(j.settings||{})}}}catch(e){}
+if(!Array.isArray(st.history))st.history=seed();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const S=()=>st.settings;
+const pad=n=>String(n).padStart(2,'0');
+const mmss=s=>pad(Math.floor(s/60))+':'+pad(s%60);
+const hm=d=>{const x=new Date(d);return pad(x.getHours())+':'+pad(x.getMinutes())};
+const dur=sec=>{const m=Math.round(sec/60);return m>=60?Math.floor(m/60)+' h '+pad(m%60)+' m':m+' min'};
+
+/* ---------- avisos ---------- */
+let actx=null;
+function beep(n=1,f=660){if(!S().sound)return;try{actx=actx||new AudioContext();for(let i=0;i<n;i++){const t=actx.currentTime+i*.42,o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.setValueAtTime(n>1?.25:.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.35)}}catch(e){}}
+function toast(title,body){const el=document.createElement('div');el.className='toast';el.innerHTML='<b></b><span></span>';el.firstChild.textContent=title;el.lastChild.textContent=body;$('#toasts').append(el);setTimeout(()=>el.remove(),6000)}
+
+/* ---------- fuente: cámara ---------- */
+const cam={stream:null,lm:null,on:false,last:null,timer:0,cv:document.createElement('canvas'),base:null};
+const vid=$('#vid');
+const camSt=t=>{$('#cam-st').textContent=t};
+async function startCam(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('no-api');
+  cam.stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'},audio:false});
+  vid.srcObject=cam.stream;await vid.play();cam.on=true;cam.base=st.cal?st.cal.base:null;camLoop();
+  if(!cam.lm){camSt('Cargando modelo de landmarks…');try{const v='0.10.14',m=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'+v+'/vision_bundle.mjs');const fs=await m.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'+v+'/wasm');cam.lm=await m.FaceLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true})}catch(e){cam.lm=null;camSt('Sin modelo: solo se mide la luz');return}}
+  camSt(st.cal?'Cámara activa · calibrada':'Cámara activa · sin calibrar');
+}
+function stopCam(){cam.on=false;clearTimeout(cam.timer);if(cam.stream)cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null;vid.srcObject=null;camSt('Cámara apagada')}
+function camLoop(){
+  if(!cam.on)return;
+  if(vid.readyState>=2){
+    const c=cam.cv;c.width=64;c.height=48;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(vid,0,0,64,48);
+    const d=x.getImageData(0,0,64,48).data;let s=0;for(let i=0;i<d.length;i+=4)s+=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];
+    const r={light:Math.round(s/(d.length/4)/255*100),dist:null,post:null,face:false};
+    if(cam.lm){const res=cam.lm.detectForVideo(vid,performance.now());const L=res.faceLandmarks&&res.faceLandmarks[0];
+      if(L){const W=vid.videoWidth,H=vid.videoHeight,P=i=>({x:L[i].x*W,y:L[i].y*H});const a=P(468),b=P(473),n=P(1),ch=P(152),tp=P(10);
+        const ipd=Math.hypot(a.x-b.x,a.y-b.y),ey=(a.y+b.y)/2,fh=Math.hypot(tp.x-ch.x,tp.y-ch.y);
+        const g={ipd,ypos:ey/H,pitch:(n.y-ey)/fh,roll:Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI};
+        r.face=true;r.geo=g;
+        r.dist=st.cal?st.cal.dist*st.cal.ipd/ipd:.75*W*6.3/ipd;
+        if(!cam.base)cam.base=g;
+        const B=cam.base,roll=Math.abs(g.roll>90?g.roll-180:g.roll<-90?g.roll+180:g.roll);
+        const pen=Math.max(0,roll-5)*3+Math.max(0,g.ypos-B.ypos-.03)*300+Math.max(0,g.ipd/B.ipd-1.1)*150+Math.max(0,Math.abs(g.pitch-B.pitch)-.03)*400;
+        r.post=Math.max(0,Math.min(100,100-pen));
+        const bs=res.faceBlendshapes&&res.faceBlendshapes[0]&&res.faceBlendshapes[0].categories,sc=nm=>{const c=bs&&bs.find(x=>x.categoryName===nm);return c?c.score:null};
+        const D=(i,j)=>{const p=P(i),q=P(j);return Math.hypot(p.x-q.x,p.y-q.y)};
+        const bL=sc('eyeBlinkLeft'),bR=sc('eyeBlinkRight'),jaw=sc('jawOpen');
+        const ear=(D(159,145)/D(33,133)+D(386,374)/D(263,362))/2;
+        const M=res.facialTransformationMatrixes&&res.facialTransformationMatrixes[0]&&res.facialTransformationMatrixes[0].data,dg=180/Math.PI;
+        const pose=M?{pitch:Math.atan2(M[6],M[10])*dg,yaw:Math.asin(Math.max(-1,Math.min(1,-M[2])))*dg}:{pitch:g.pitch*200,yaw:0};
+        r.jaw=jaw!=null?jaw:Math.min(1,D(13,14)/D(61,291)/.9);
+        feedEye({lid:bL!=null&&bR!=null?(bL+bR)/2:null,ear,jaw:r.jaw,pose},Date.now());}
+      else lostFace()}
+    cam.last=r;
+  }
+  cam.timer=setTimeout(camLoop,125);
+}
+
+/* ---------- cansancio ----------
+   1. Línea base personal: 30 s mirando la pantalla con normalidad (párpados, EAR y pose de la cabeza).
+   2. Cierre relativo a esa base, así gafas u ojos rasgados no cuentan como "cerrados".
+   3. Se descartan los fotogramas con la cabeza girada o mirando al teclado: ahí los párpados engañan.
+   4. Señales: PERCLOS ponderado en el tiempo, parpadeos lentos (≥300 ms), duración media del parpadeo,
+      microsueños (0,5–4 s), bostezos (boca abierta ≥1,5 s), cabezadas (ojos cerrados y luego la cabeza cae) y tiempo seguido.
+   5. Puntuación 0–100 suavizada (~10 s); avisa si pasa del umbral durante 20 s. */
+const CAL_MS=3e4,fat={};
+function resetFat(){Object.assign(fat,{t0:null,cal:[],base:null,hist:[],blinks:[],yawns:[],nods:[],micro:[],cs:null,js:null,jc:false,last:null,nod:null})}
+resetFat();
+const med=a=>{const q=[...a].sort((x,y)=>x-y);return q.length?q[Math.floor(q.length/2)]:null};
+const cl=v=>Math.max(0,Math.min(1,v));
+function lostFace(){fat.cs=null;fat.js=null;fat.last=null;fat.nod=null}
+function feedEye(o,t){
+  const dt=fat.last?Math.min(250,t-fat.last):125;fat.last=t;
+  if(!fat.base){
+    if(fat.t0==null)fat.t0=t;fat.cal.push(o);
+    if(t-fat.t0>=CAL_MS&&fat.cal.length>=60){const c=fat.cal;fat.base={lid:c[0].lid==null?null:med(c.map(x=>x.lid)),ear:med(c.map(x=>x.ear)),pitch:med(c.map(x=>x.pose.pitch)),yaw:med(c.map(x=>x.pose.yaw))};fat.cal=[]}
+    return}
+  const B=fat.base,dp=Math.abs(o.pose.pitch-B.pitch),dy=Math.abs(o.pose.yaw-B.yaw),valid=dp<15&&dy<25;
+  const clo=B.lid!=null&&o.lid!=null?cl((o.lid-B.lid)/Math.max(.2,1-B.lid)):cl((B.ear-o.ear)/(B.ear*.8));
+  fat.hist.push([t,dt,valid,valid&&clo>=.75]);while(fat.hist.length&&fat.hist[0][0]<t-6e4)fat.hist.shift();
+  if(clo>=.55&&(valid||fat.cs!=null)){if(fat.cs==null)fat.cs=t}
+  else if(fat.cs!=null){const d=t-fat.cs;if(d>=60&&d<=4000)fat.blinks.push([t,d]);if(d>=500&&d<=4000)fat.micro.push(t);fat.cs=null}
+  if(o.jaw>.55){if(fat.js==null){fat.js=t;fat.jc=false}if(!fat.jc&&t-fat.js>=1500){fat.yawns.push(t);fat.jc=true}}else fat.js=null;
+  if(!fat.nod){if(dp>12&&fat.cs!=null&&t-fat.cs>=300)fat.nod=t}
+  else if(dp<6){if(t-fat.nod<=4000)fat.nods.push(t);fat.nod=null}else if(t-fat.nod>4000)fat.nod=null;
+  fat.blinks=fat.blinks.filter(x=>x[0]>t-6e4);fat.yawns=fat.yawns.filter(x=>x>t-3e5);fat.nods=fat.nods.filter(x=>x>t-3e5);fat.micro=fat.micro.filter(x=>x>t-3e5);
+}
+function fatigue(t){
+  if(!fat.base)return{calib:Math.max(1,Math.ceil((CAL_MS-(fat.t0==null?0:t-fat.t0))/1e3))};
+  let tv=0,tc=0,ta=0;fat.hist.forEach(h=>{ta+=h[1];if(h[2]){tv+=h[1];if(h[3])tc+=h[1]}});
+  const span=fat.hist.length?Math.min(6e4,Math.max(1e4,t-fat.hist[0][0])):6e4,b=fat.blinks;
+  return{calib:0,closedFor:fat.cs==null?0:(t-fat.cs)/1e3,perclos:tv>3e3?tc/tv*100:0,blinkRate:b.length*6e4/span,blinkMs:b.length?b.reduce((a,x)=>a+Math.min(x[1],1500),0)/b.length:0,
+    longBlinks:b.filter(x=>x[1]>=300).length*6e4/span,micro:fat.micro.length,yawns:fat.yawns.length,nods:fat.nods.length,valid:ta?tv/ta:1};
+}
+function fscore(f,onMin){
+  const parts=[['PERCLOS '+Math.round(f.perclos)+' %',30*cl((f.perclos-4)/21)],['parpadeos lentos',20*cl(f.longBlinks/6)],['parpadeo de '+Math.round(f.blinkMs)+' ms',10*cl((f.blinkMs-180)/240)],
+    [f.yawns+(f.yawns===1?' bostezo':' bostezos'),15*cl(f.yawns/3)],[f.micro+(f.micro===1?' microsueño':' microsueños'),10*cl(f.micro/2)],[f.nods+(f.nods===1?' cabezada':' cabezadas'),10*cl(f.nods)],[Math.round(onMin)+' min sin parar',5*cl((onMin-60)/60)]];
+  return{score:parts.reduce((a,x)=>a+x[1],0),why:parts.filter(x=>x[1]>=3).sort((x,y)=>y[1]-x[1]).slice(0,2).map(x=>x[0])};
+}
+
+/* ---------- lectura + adaptador ---------- */
+const sim={d:64,l:58,p:86,away:false,sleep:null,drowsy:false,yawns:[],nods:[]};
+const jit=(v,a)=>v+(Math.random()-.5)*a;
+function read(){
+  const t=Date.now();
+  if(st.source==='cam'){const r=cam.last;if(!r)return{dist:null,light:null,post:null,present:false,fat:null,flags:{faceDetected:false,cameraReady:false}};
+    const present=cam.lm?r.face:true;
+    return{dist:r.dist,light:r.light,post:r.post,present,fat:present&&cam.lm?fatigue(t):null,flags:{faceDetected:r.face,calibrated:!!st.cal,landmarks:!!cam.lm}}}
+  const f=st.source==='esp'?{sensors:['HC-SR04','LDR','flex'],simulated:true}:{simulated:true};
+  sim.yawns=sim.yawns.filter(x=>x>t-3e5);sim.nods=sim.nods.filter(x=>x>t-3e5);
+  if(sim.away)return{dist:null,light:Math.round(jit(sim.l,4)),post:null,present:false,fat:null,flags:{...f,faceDetected:false}};
+  const dz=sim.drowsy,fz=st.source==='esp'?null:{calib:0,closedFor:sim.sleep?(t-sim.sleep)/1e3:0,perclos:sim.sleep?Math.min(100,40+(t-sim.sleep)/1e3*5):Math.max(0,jit(dz?20:4,3)),blinkRate:Math.round(jit(dz?9:15,3)),blinkMs:jit(dz?390:170,30),longBlinks:dz?jit(5,1.5):jit(.3,.4),micro:dz?2:0,yawns:sim.yawns.length,nods:sim.nods.length,valid:1};
+  return{dist:jit(sim.d,2.4),light:Math.round(jit(sim.l,4)),post:Math.max(0,Math.min(100,jit(sim.p,5))),present:true,fat:fz,flags:f};
+}
+const ema={};
+const sm=(k,v)=>v==null?(ema[k]=null):(ema[k]=ema[k]==null?v:ema[k]*.6+v*.4);
+
+/* ---------- sesión, reglas y Pomodoro ---------- */
+let ses=null,clock=0;const RS={};
+function newSes(demo){
+  const now=Date.now();
+  ses={id:Math.floor(now/1000)%100000,start:now,sec:0,phase:'work',left:S().pomo*60,alerts:[],counts:{dist:0,light:0,post:0,brk:0,sleep:0,fatigue:0},n:0,fav:0,series:[],paused:false,src:SRC[st.source].mode,pres:0,away:0,awaySince:null,streak:0,fs:null};
+  if(demo){ses.sec=1178;ses.start=now-1178e3;ses.left=Math.max(60,S().pomo*60-1178);ses.n=1100;ses.fav=946;ses.pres=1102;ses.away=76;
+    for(let i=0;i<120;i++)ses.series.push(63+5*Math.sin(i/9)+Math.sin(i*1.7)*1.5-(i>40&&i<58?9:0));
+    ses.alerts.push({k:'light',t:now-374e3,demo:true});ses.counts.light=1;ses.demo=true}
+  RULES.forEach(k=>RS[k]={});resetFat();
+}
+function raise(k,now){
+  ses.counts[k]=(ses.counts[k]||0)+1;ses.alerts.unshift({k,t:now});ses.alerts.length=Math.min(ses.alerts.length,20);
+  if(S().alerts){toast(T[k].m,T[k].r);k==='sleep'?beep(3,880):beep()}
+  renderAlerts();
+}
+function rule(k,v,bad,ok,now,per,cd){
+  const r=RS[k];per=per??S().persist;cd=cd??S().cooldown;
+  if(v==null){r.since=null;return}
+  if(bad){if(r.since==null)r.since=now;if(now-r.since>=per*1e3&&now-(r.last||0)>=cd*1e3){r.last=now;raise(k,now)}}
+  else if(ok)r.since=null;
+}
+function tick(){
+  if(!ses||ses.paused)return;
+  const now=Date.now();ses.sec++;
+  if(--ses.left<=0){if(ses.phase==='work'){ses.phase='break';ses.left=S().brk*60;raise('brk',now)}else{ses.phase='work';ses.left=S().pomo*60;toast('Fin del descanso','Empieza otro bloque de trabajo.')}}
+  const m=read(),s=S();
+  if(m.present){ses.pres++;ses.streak++;if(ses.awaySince&&now-ses.awaySince>=6e4)toast('De vuelta al escritorio','Has estado fuera '+dur((now-ses.awaySince)/1e3)+'.');ses.awaySince=null}
+  else{ses.away++;if(ses.awaySince==null)ses.awaySince=now}
+  const away=ses.awaySince!=null&&now-ses.awaySince>=s.awaySec*1e3;if(away)ses.streak=0;
+  const dist=sm('d',m.dist),light=sm('l',m.light),post=sm('p',m.post),f=m.fat;
+  const p={sessionId:ses.id,capturedAt:new Date(now).toISOString(),sourceMode:SRC[st.source].mode,present:m.present,distanceCm:dist==null?null:+dist.toFixed(1),lightEstimate:light==null?null:Math.round(light),postureScore:post==null?null:Math.round(post),
+    fatigueScore:null,eyesClosedSec:null,perclos:null,blinkRate:null,blinkMs:null,longBlinksMin:null,microsleeps5m:null,yawns5m:null,nods5m:null,qualityFlags:m.flags};
+  let why=[];
+  if(f&&!f.calib){const fr=fscore(f,ses.streak/60);ses.fs=ses.fs==null?fr.score:ses.fs*.9+fr.score*.1;why=fr.why;
+    Object.assign(p,{fatigueScore:Math.round(ses.fs),eyesClosedSec:+f.closedFor.toFixed(1),perclos:Math.round(f.perclos),blinkRate:Math.round(f.blinkRate),blinkMs:Math.round(f.blinkMs),longBlinksMin:+f.longBlinks.toFixed(1),microsleeps5m:f.micro,yawns5m:f.yawns,nods5m:f.nods});
+    p.qualityFlags={...p.qualityFlags,eyeDataValid:Math.round(f.valid*100)/100}}
+  $('#payload').textContent='POST /api/v1/readings\n'+JSON.stringify(p,null,2);
+  rule('dist',p.distanceCm,p.distanceCm<s.minDist,p.distanceCm>=s.minDist+3,now);
+  rule('light',m.present?p.lightEstimate:null,p.lightEstimate<s.minLight,p.lightEstimate>=s.minLight+5,now);
+  rule('post',p.postureScore,p.postureScore<s.posMin,p.postureScore>=s.posMin+5,now);
+  rule('sleep',p.eyesClosedSec,p.eyesClosedSec>=s.sleepSec,p.eyesClosedSec<.3,now,0,15);
+  rule('fatigue',p.fatigueScore,p.fatigueScore>=s.fatMax,p.fatigueScore<s.fatMax-10,now,20,300);
+  ses.series.push(p.distanceCm);if(ses.series.length>180)ses.series.shift();
+  if(p.postureScore!=null){ses.n++;if(p.postureScore>=s.posMin)ses.fav++}
+  renderLive(p,now,away,f,why);draw();setState(away);
+  if(st.source==='cam'&&cam.lm)$('#cam-info').textContent=!m.present?'Sin cara en imagen: cuenta como ausencia.':f&&f.calib?'Aprendiendo cómo son tus ojos abiertos: mira a la pantalla con normalidad '+f.calib+' s.':(p.eyesClosedSec>0?'Ojos cerrados '+p.eyesClosedSec.toFixed(1)+' s':'Ojos abiertos')+' · '+p.blinkRate+' parp./min de '+p.blinkMs+' ms · PERCLOS '+p.perclos+' % · '+p.yawns5m+' bostezos · '+p.nods5m+' cabezadas'+(f&&f.valid<.6?' · mirando fuera de la pantalla, se descartan esos fotogramas':'');
+}
+const watch=(k,now)=>RS[k].since!=null&&!(now-(RS[k].last||0)<S().persist*1e3)?' · '+Math.min(S().persist,Math.round((now-RS[k].since)/1e3))+'/'+S().persist+' s':'';
+const clk=sec=>sec<3600?mmss(Math.round(sec)):Math.floor(sec/3600)+':'+mmss(Math.round(sec%3600));
+function renderLive(p,now,away,f,why){
+  const s=S(),set=(id,v,sub,bad)=>{$('#v-'+id).textContent=v;$('#s-'+id).textContent=sub;$('#k-'+id).classList.toggle('bad',!!bad)};
+  set('dist',p.distanceCm==null?'–':Math.round(p.distanceCm)+' cm',(p.distanceCm==null?'Sin cara detectada':'Umbral '+s.minDist+' cm')+watch('dist',now),p.distanceCm!=null&&p.distanceCm<s.minDist);
+  set('light',p.lightEstimate==null?'–':p.lightEstimate,'Índice 0–100 · mín. '+s.minLight+watch('light',now),p.lightEstimate!=null&&p.lightEstimate<s.minLight);
+  set('post',p.postureScore==null?'–':p.postureScore>=s.posMin?'Correcta':'Revisar',(p.postureScore==null?'Sin datos':'Puntuación '+p.postureScore)+watch('post',now),p.postureScore!=null&&p.postureScore<s.posMin);
+  $('#v-pomo').textContent=mmss(ses.left);$('#s-pomo').textContent=(ses.phase==='work'?'Trabajo':'Descanso')+' · sesión '+dur(ses.sec);
+  set('pres',clk(ses.pres),away?'Fuera del escritorio desde hace '+dur((now-ses.awaySince)/1e3):'Presente · '+Math.round(ses.pres/Math.max(1,ses.sec)*100)+' % de la sesión'+(ses.away?' · fuera '+dur(ses.away):''),away);
+  let fv='–',fs='Sin datos de ojos',fb=false,sc=0;
+  if(f&&f.calib){fv='Calibrando';fs='Mira a la pantalla con normalidad · '+f.calib+' s'}
+  else if(p.fatigueScore!=null){sc=p.fatigueScore;
+    fv=p.eyesClosedSec>=s.sleepSec?'¡Despierta!':sc<30?'Atento':sc<50?'Algo cansado':sc<70?'Cansado':'Muy cansado';fb=p.eyesClosedSec>=s.sleepSec||sc>=s.fatMax;
+    fs='Puntuación '+sc+' de 100'+(why.length?' · '+why.join(', '):' · sin señales');
+  }else if(st.source==='esp')fs='Los sensores del ESP32 no ven los ojos';
+  const bar=$('#fat-bar');bar.style.width=sc+'%';bar.style.background=sc>=s.fatMax?'var(--red)':sc>=30?'var(--orange)':'var(--teal)';
+  set('fat',fv,fs,fb);
+}
+function renderAlerts(){
+  const a=ses?ses.alerts.slice(0,6):[];
+  $('#alerts').innerHTML=a.length?a.map(x=>'<li class="'+x.k+'"><b>'+T[x.k].m+'<time>'+hm(x.t)+'</time></b>'+T[x.k].r+(x.demo?' <span class="tag">ejemplo</span>':'')+'</li>').join(''):'<li class="brk">Sin alertas en esta sesión.</li>';
+}
+const chartSvg=$('#chart svg');
+function draw(){
+  const W=chartSvg.clientWidth,H=chartSvg.clientHeight;if(!W||!H)return;
+  const m={l:44,r:14,t:12,b:26},lo=20,hi=110,N=180,s=ses?ses.series:[],off=N-s.length,th=S().minDist;
+  const x=i=>m.l+(W-m.l-m.r)*(i+off)/(N-1),y=v=>m.t+(H-m.t-m.b)*(1-(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo));
+  let g='<rect x="'+m.l+'" y="'+y(th)+'" width="'+(W-m.l-m.r)+'" height="'+(y(lo)-y(th))+'" fill="var(--redbg)"/>';
+  [40,60,80,100].forEach(v=>{g+='<line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--line)"/><text x="'+(m.l-8)+'" y="'+(y(v)+4)+'" text-anchor="end">'+v+'</text>'});
+  g+='<line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+y(th)+'" y2="'+y(th)+'" stroke="var(--orange)" stroke-width="2" stroke-dasharray="6 5"/>';
+  g+='<text x="'+(m.l+8)+'" y="'+(y(th)-8)+'" text-anchor="start" style="fill:var(--orange);font-weight:700">Umbral '+th+' cm</text>';
+  let d='',pen=false;s.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);pen=true});
+  g+='<path d="'+d+'" fill="none" stroke="var(--teal)" stroke-width="2.5" stroke-linejoin="round"/>';
+  const lv=[...s].reverse().find(v=>v!=null);if(lv!=null)g+='<circle cx="'+x(s.length-1)+'" cy="'+y(lv)+'" r="5" fill="var(--teal)" stroke="var(--card)" stroke-width="2"/>';
+  g+='<text x="'+m.l+'" y="'+(H-6)+'">'+(W<520?'−3 min':'hace 3 min')+'</text><text x="'+(W-m.r)+'" y="'+(H-6)+'" text-anchor="end">ahora</text>';
+  chartSvg.innerHTML=g;
+}
+const chartRO=new ResizeObserver(draw);chartRO.observe(chartSvg);
+
+/* ---------- controles de sesión ---------- */
+function setState(away){
+  const on=!!ses;$('#toggle').textContent=on?'Finalizar sesión':'Iniciar sesión de trabajo';$('#toggle').classList.toggle('pri',!on);$('#pause').hidden=!on;
+  $('#pause').textContent=on&&ses.paused?'Reanudar':'Pausar';
+  const c=$('#state');c.className='chip'+(on?(ses.paused||away?' warn':''):' off');
+  c.textContent=on?(ses.paused?'En pausa':away?'Fuera del escritorio':(ses.demo?'Sesión en curso · demostración':'Sesión en curso')):'Sin sesión';
+  $('#src-title').textContent=SRC[st.source].t;$('#cam-box').hidden=st.source!=='cam';$('#sim-box').hidden=st.source==='cam';
+}
+async function begin(demo){
+  if(st.source==='cam'){try{await startCam()}catch(e){toast('No se pudo usar la cámara','Esta vista bloquea la cámara o se denegó el permiso. Se pasa a simulación; abre el archivo local para usar la webcam.');st.source='sim';save();syncCfg()}}
+  newSes(demo);for(const k in ema)ema[k]=null;clearInterval(clock);clock=setInterval(tick,1000);setState();renderAlerts();tick();
+}
+function end(){
+  clearInterval(clock);stopCam();
+  if(ses&&ses.sec>=5){st.history.push({start:ses.start,sec:ses.sec,src:ses.src,counts:ses.counts,fav:ses.n?Math.round(ses.fav/ses.n*100):null,pres:ses.pres,sample:!!ses.demo});save();toast('Sesión guardada',dur(ses.sec)+' · '+Object.values(ses.counts).reduce((a,b)=>a+b,0)+' alertas')}
+  ses=null;setState();renderAlerts();draw();renderStats();
+}
+$('#toggle').onclick=()=>ses?end():begin(false);
+$('#pause').onclick=()=>{if(!ses)return;ses.paused=!ses.paused;setState()};
+[['sd','d','od',' cm'],['sl','l','ol',''],['sp','p','op','']].forEach(([id,k,o,u])=>{const el=$('#'+id);el.oninput=()=>{sim[k]=+el.value;$('#'+o).textContent=el.value+u}});
+document.querySelectorAll('.pre button').forEach(b=>b.onclick=()=>{
+  if(b.dataset.s){const k=b.dataset.s;if(k==='away')sim.away=!sim.away;else if(k==='sleep')sim.sleep=sim.sleep?null:Date.now();else if(k==='drowsy')sim.drowsy=!sim.drowsy;else if(k==='nod')sim.nods.push(Date.now());else sim.yawns.push(Date.now());
+    b.setAttribute('aria-pressed',k==='away'?sim.away:k==='sleep'?!!sim.sleep:k==='drowsy'?sim.drowsy:'false');return}
+  document.querySelectorAll('.pre [data-s]').forEach(x=>x.setAttribute('aria-pressed','false'));if(b.textContent==='Correcto'){sim.away=false;sim.sleep=null;sim.drowsy=false;sim.yawns=[];sim.nods=[]}
+  const [d,l,p]=b.dataset.p.split(',').map(Number);Object.assign(sim,{d,l,p});[['sd',d,'od',' cm'],['sl',l,'ol',''],['sp',p,'op','']].forEach(([id,v,o,u])=>{$('#'+id).value=v;$('#'+o).textContent=v+u})});
+
+/* ---------- configuración ---------- */
+const F=[['minDist','Distancia mínima','cm a la pantalla',30,120],['minLight','Luz mínima','índice estimado 0–100',0,100],['posMin','Postura mínima','puntuación 0–100',0,100],['pomo','Pomodoro','minutos de trabajo',1,90],['brk','Descanso','minutos',1,30],['persist','Persistencia','segundos antes de avisar',1,60],['cooldown','Enfriamiento','segundos entre avisos del mismo tipo',5,600],['sleepSec','Ojos cerrados','segundos seguidos para la alerta de sueño',1,10],['fatMax','Cansancio máximo','puntuación 0–100 que dispara el aviso tras 20 s',20,100],['awaySec','Ausencia','segundos sin cara para marcarte fuera',5,300],['alerts','Avisos en pantalla','',0,0],['sound','Sonido de alertas','',0,0]];
+$('#fields').innerHTML=F.map(([k,t,s,a,b])=>'<div class="f"><div><b>'+t+'</b>'+(s?'<span>'+s+'</span>':'')+'</div>'+(typeof DEF[k]==='boolean'?'<input type="checkbox" id="c-'+k+'" aria-label="'+t+'">':'<input type="number" id="c-'+k+'" min="'+a+'" max="'+b+'" aria-label="'+t+'">')+'</div>').join('');
+function syncCfg(){
+  F.forEach(([k])=>{const el=$('#c-'+k);if(el.type==='checkbox')el.checked=S()[k];else el.value=S()[k]});
+  document.querySelectorAll('input[name=src]').forEach(r=>r.checked=r.value===st.source);
+  $('#calst').textContent=st.cal?'Calibrada a '+st.cal.dist+' cm · '+hm(st.cal.at):'Sin calibrar';$('#calst').className='chip'+(st.cal?'':' off');
+  setState();
+}
+F.forEach(([k,,,a,b])=>{$('#c-'+k).onchange=e=>{const el=e.target;if(el.type==='checkbox')S()[k]=el.checked;else{let v=Math.round(+el.value);if(!isFinite(v))v=DEF[k];S()[k]=Math.max(a,Math.min(b,v));el.value=S()[k]}save();draw()}});
+document.querySelectorAll('input[name=src]').forEach(r=>r.onchange=()=>{const was=!!ses;if(was)end();st.source=r.value;save();setState();toast('Fuente cambiada',SRC[st.source].t+'. El contrato JSON y las reglas no cambian.')});
+$('#calib').onclick=()=>{
+  const r=cam.last;if(st.source!=='cam'||!cam.on||!r||!r.face){toast('No se puede calibrar','Elige Webcam, inicia una sesión y colócate frente a la cámara.');return}
+  const d=Math.max(30,Math.min(120,+$('#caldist').value||60));st.cal={dist:d,ipd:r.geo.ipd,base:r.geo,at:Date.now()};cam.base=r.geo;resetFat();save();syncCfg();camSt('Cámara activa · calibrada');toast('Calibración guardada','Referencia de distancia y postura a '+d+' cm. Los ojos se recalibran en los próximos 30 s.')};
+$('#reset').onclick=()=>{st.settings={...DEF};st.cal=null;save();syncCfg();draw();toast('Valores restablecidos','Umbrales por defecto y calibración borrada.')};
+
+/* ---------- estadísticas ---------- */
+function renderStats(){
+  const now=new Date(),d0=new Date(now.getFullYear(),now.getMonth(),now.getDate()-6).getTime();
+  const h=st.history.filter(x=>x.start>=d0).sort((a,b)=>b.start-a.start);
+  const tot=h.reduce((a,x)=>a+x.sec,0),al=h.reduce((a,x)=>a+Object.values(x.counts).reduce((p,q)=>p+q,0),0);
+  const fv=h.filter(x=>x.fav!=null),fav=fv.length?Math.round(fv.reduce((a,x)=>a+x.fav*x.sec,0)/fv.reduce((a,x)=>a+x.sec,0)):null;
+  $('#st-time').textContent=tot?dur(tot):'0 min';const hp=h.filter(x=>x.pres!=null),ps=hp.reduce((a,x)=>a+x.sec,0);$('#st-ses').textContent=h.length+(h.length===1?' sesión':' sesiones')+(ps?' · en el escritorio '+Math.round(hp.reduce((a,x)=>a+x.pres,0)/ps*100)+' %':'');
+  $('#st-al').textContent=al;$('#st-alh').textContent=tot?(al/(tot/3600)).toFixed(1).replace('.',',')+' por hora':'–';
+  $('#st-pos').textContent=fav==null?'–':fav+' %';
+  const days=[...Array(7)].map((_,i)=>{const s=d0+i*day,e=s+day,c=Object.fromEntries(Object.keys(T).map(k=>[k,0]));h.filter(x=>x.start>=s&&x.start<e).forEach(x=>{for(const k in c)c[k]+=x.counts[k]||0});return{s,c,t:Object.values(c).reduce((a,b)=>a+b,0)}});
+  const mx=Math.max(4,...days.map(x=>x.t));
+  $('#bars').innerHTML=days.map(x=>'<div class="bar">'+Object.keys(T).map(k=>x.c[k]?'<i style="height:'+(x.c[k]/mx*85)+'%;background:'+T[k].c+'" title="'+T[k].n+': '+x.c[k]+'"></i>':'').join('')+'<em>'+x.t+'</em></div>').join('');
+  $('#days').innerHTML=days.map(x=>'<span>'+new Date(x.s).toLocaleDateString('es-ES',{weekday:'short'}).replace('.','')+'</span>').join('');
+  $('#leg').innerHTML=Object.keys(T).map(k=>'<span><i style="background:'+T[k].c+'"></i>'+T[k].n+'</span>').join('');
+  const by=Object.keys(T).map(k=>[k,h.reduce((a,x)=>a+(x.counts[k]||0),0)]).sort((a,b)=>b[1]-a[1]);
+  $('#recs').innerHTML=h.length?by.filter(x=>x[1]).slice(0,3).map(([k,n])=>'<div><b>'+T[k].n+' · '+n+' alertas</b>'+T[k].r+'</div>').join('')||'<div>Sin alertas esta semana. Mantén los hábitos.</div>':'<div>Aún no hay sesiones. Inicia una desde el panel.</div>';
+  $('#rows').innerHTML=h.map(x=>{const n=Object.values(x.counts).reduce((a,b)=>a+b,0),dt=new Date(x.start);return'<tr><td data-l="Inicio">'+dt.toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})+' '+hm(x.start)+(x.sample?'<span class="tag">ejemplo</span>':'')+'</td><td data-l="Fuente">'+x.src+'</td><td class="n" data-l="Duración">'+dur(x.sec)+'</td><td class="n" data-l="Alertas">'+n+'</td><td class="n" data-l="Postura">'+(x.fav==null?'–':x.fav+' %')+'</td></tr>'}).join('')||'<tr><td colspan="5">Sin sesiones en los últimos 7 días.</td></tr>';
+  const hasS=st.history.some(x=>x.sample);$('#clrs').hidden=!hasS;$('#samplenote').hidden=!hasS;
+}
+$('#clrs').onclick=()=>{st.history=st.history.filter(x=>!x.sample);save();renderStats()};
+
+/* ---------- navegación ---------- */
+const V=['panel','ajustes','estadisticas'];
+function route(){const v=V.includes(location.hash.slice(1))?location.hash.slice(1):'panel';V.forEach(x=>{$('#v-'+x).hidden=x!==v});document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));if(v==='estadisticas')renderStats();if(v==='panel')draw()}
+addEventListener('hashchange',route);
+
+syncCfg();renderStats();renderAlerts();route();
+if(st.source!=='cam')begin(true);else draw();
+}
+</script>
+</body>
+
+</html>
