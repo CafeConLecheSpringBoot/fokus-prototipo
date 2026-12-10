@@ -1,4 +1,4 @@
-"""Ventana principal: panel en vivo, configuración y estadísticas."""
+"""Ventana principal: «Ahora» (estado en vivo), «Mi semana» (resumen guardado) y «Ajustes»."""
 from __future__ import annotations
 
 import json
@@ -7,50 +7,71 @@ from datetime import datetime, timedelta
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QColor, QFont, QIcon, QImage, QPainter, QPixmap
-from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QFrame, QGridLayout, QHBoxLayout,
-                               QHeaderView, QLabel, QMainWindow, QMenu, QPlainTextEdit, QPushButton,
-                               QRadioButton, QScrollArea, QSlider, QSpinBox, QStackedWidget,
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QDoubleSpinBox, QFileDialog, QFrame,
+                               QGridLayout, QHBoxLayout, QHeaderView, QLabel, QMainWindow, QMenu, QMessageBox,
+                               QPlainTextEdit, QPushButton, QScrollArea, QSlider, QSpinBox, QStackedWidget,
                                QSystemTrayIcon, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ..camera import CameraWorker
 from ..fatigue import fatigue_level
-from ..model import ALERTS, SOURCE_MODES, SOURCE_TITLES, Settings
+from ..model import (ALERTS, POMOS, SENS, SENS_NOTES, SOURCE_HELP, SOURCE_MODES, SOURCE_SHORT, SOURCE_TITLES,
+                     Settings)
 from ..session import Session
 from ..sources import SimSource
 from ..storage import Store
-from .widgets import (MUTE, ORANGE, RED, STYLE, TEAL, BarsChart, DistanceChart, KpiCard, Toasts, card,
-                      label, repolish)
+from .widgets import (AMBER, MUTE, NAVY, RED, STYLE, TEAL, VIOLET, AlertList, BarsChart, CheckTile,
+                      DistanceChart, Fold, Hero, LineChart, OptionCard, Ring, Segmented, Toasts, button, card,
+                      label, set_state)
 
 FIELDS = [
-    ("min_dist", "Distancia mínima", "cm a la pantalla", 30, 120),
-    ("min_light", "Luz mínima", "índice estimado 0–100", 0, 100),
-    ("pos_min", "Postura mínima", "puntuación 0–100", 0, 100),
-    ("pomo_min", "Pomodoro", "minutos de trabajo", 1, 90),
-    ("break_min", "Descanso", "minutos", 1, 30),
-    ("persist_s", "Persistencia", "segundos antes de avisar", 1, 60),
-    ("cooldown_s", "Enfriamiento", "segundos entre avisos del mismo tipo", 5, 600),
-    ("sleep_s", "Ojos cerrados", "segundos seguidos para la alerta de sueño", 1, 10),
-    ("fat_max", "Cansancio máximo", "puntuación 0–100 que dispara el aviso tras 20 s", 20, 100),
-    ("away_s", "Ausencia", "segundos sin cara para marcarte fuera", 5, 300),
+    ("min_dist", "Distancia mínima", "En centímetros. Por debajo te avisamos.", 30, 120, 1),
+    ("min_light", "Luz mínima", "Nivel de 0 a 100 en la imagen de la cámara.", 0, 100, 1),
+    ("pos_min", "Postura mínima", "Puntuación de 0 a 100 respecto a tu calibración.", 0, 100, 1),
+    ("head_max", "Giro de cabeza máximo", "Grados hacia un lado antes de avisar.", 10, 60, 1),
+    ("persist_s", "Espera antes de avisar", "Segundos que debe durar un problema.", 1, 60, 1),
+    ("cooldown_s", "Tiempo entre avisos", "Segundos mínimos entre dos avisos del mismo tipo.", 5, 600, 1),
+    ("sleep_s", "Ojos cerrados", "Segundos seguidos para el aviso de sueño.", 1, 10, 0.5),
+    ("fat_max", "Nivel de cansancio para avisar", "De 0 a 100. Más bajo, avisa antes.", 20, 100, 1),
+    ("away_s", "Ausencia", "Segundos sin verte para contar que te has ido.", 5, 300, 1),
+    ("pomo_min", "Concentración", "Minutos de cada bloque.", 1, 120, 1),
+    ("break_min", "Descanso", "Minutos de cada pausa.", 1, 30, 1),
 ]
-PRESETS = [("Correcto", (64, 58, 86)), ("Muy cerca", (42, 58, 80)), ("Poca luz", (62, 18, 84)),
-           ("Encorvado", (60, 55, 40))]
+SENS_KEYS = ("persist_s", "cooldown_s", "fat_max", "sleep_s")
 WEEKDAYS = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
+WEEKDAYS_LONG = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+TIPS = {
+    "dist": "Aleja la pantalla o el portátil: con el brazo estirado deberías tocarla con la punta de los dedos.",
+    "light": "Trabaja con una luz encendida detrás o al lado de la pantalla, no a tu espalda.",
+    "post": "Sube la pantalla a la altura de los ojos y apoya los pies en el suelo.",
+    "head": "Coloca la pantalla justo delante de ti. Si usas dos monitores, el principal debe quedar centrado.",
+    "sleep": "Si te cuesta mantener los ojos abiertos, para: un descanso corto rinde más que forzarte.",
+    "fatigue": "Haz pausas cortas cada hora y bebe agua.",
+}
+HELP = {
+    "dist": "Medimos la separación entre tus pupilas: cuanto más grandes se ven, más cerca estás. "
+            "Calibrar con un metro la hace más exacta.",
+    "light": "Es el brillo medio de la imagen de la cámara, de 0 a 100. No son lux: la cámara se ajusta sola.",
+    "post": "Comparamos la posición de tu cabeza con la que tenías al calibrar: si baja, se adelanta o se "
+            "inclina, la postura empeora.",
+    "head": "Calculamos hacia dónde apunta tu cara: giro a izquierda o derecha, mirar arriba o abajo y ladeo. "
+            "Avisamos si la mantienes girada un rato, porque fuerza el cuello.",
+    "fatigue": "Aprendemos cómo son tus ojos abiertos y vigilamos párpados pesados, parpadeos lentos, "
+               "bostezos y cabezadas.",
+}
+SCENARIOS = [("ok", "Todo bien", False), ("near", "Muy cerca", False), ("dark", "Poca luz", False),
+             ("slouch", "Encorvado", False), ("side", "Miro a un lado", False), ("tilt", "Cabeza ladeada", False),
+             ("away", "Me levanto", True), ("drowsy", "Con sueño", True), ("sleep", "Cierro los ojos", True),
+             ("yawn", "Bostezo", False), ("nod", "Cabezada", False)]
 
 
 def mmss(s: float) -> str:
-    s = int(round(s))
+    s = max(0, int(round(s)))
     return f"{s // 60:02d}:{s % 60:02d}"
 
 
 def dur(sec: float) -> str:
     m = int(round(sec / 60))
-    return f"{m // 60} h {m % 60:02d} m" if m >= 60 else f"{m} min"
-
-
-def clock(sec: float) -> str:
-    sec = int(sec)
-    return mmss(sec) if sec < 3600 else f"{sec // 3600}:{mmss(sec % 3600)}"
+    return f"{m // 60} h {m % 60:02d} min" if m >= 60 else f"{m} min"
 
 
 def app_icon() -> QIcon:
@@ -61,7 +82,7 @@ def app_icon() -> QIcon:
     p.setBrush(QColor("#0f2c45"))
     p.setPen(Qt.PenStyle.NoPen)
     p.drawRoundedRect(0, 0, 128, 128, 28, 28)
-    p.setBrush(QColor("#2cc2b6"))
+    p.setBrush(QColor("#35c6ba"))
     p.drawEllipse(84, 84, 18, 18)
     f = QFont()
     f.setPixelSize(84)
@@ -85,15 +106,19 @@ class MainWindow(QMainWindow):
     def __init__(self, store: Store):
         super().__init__()
         self.store = store
+        store.close_open_sessions()
         self.s: Settings = store.load_settings()
         self.cal = store.load_calibration()
         self.sim = SimSource(esp=self.s.source == "esp")
         self.session: Session | None = None
         self.cam: CameraWorker | None = None
+        self.wizard = None
+        self.dnd_until = 0.0
+        self.last = None
 
         self.setWindowTitle("Fokus")
         self.setWindowIcon(app_icon())
-        self.resize(1260, 880)
+        self.resize(1280, 900)
         self.setStyleSheet(STYLE)
 
         root = QWidget()
@@ -102,9 +127,9 @@ class MainWindow(QMainWindow):
         h.setSpacing(0)
         h.addWidget(self._sidebar())
         self.stack = QStackedWidget()
-        self.stack.addWidget(scroll(self._panel()))
-        self.stack.addWidget(scroll(self._config()))
-        self.stack.addWidget(scroll(self._stats()))
+        self.stack.addWidget(scroll(self._now_page()))
+        self.stack.addWidget(scroll(self._week_page()))
+        self.stack.addWidget(scroll(self._settings_page()))
         h.addWidget(self.stack, 1)
         self.setCentralWidget(root)
         self.toasts = Toasts(root)
@@ -125,13 +150,12 @@ class MainWindow(QMainWindow):
         self.timer.timeout.connect(self._tick)
         self.timer.start()
 
-        self._sync_config()
-        self._apply_source_ui()
+        self._sync_settings()
+        self._render_now()
         self._render_alerts()
         self._refresh_stats()
-        self._set_state(False)
 
-    # ---------- estructura ----------
+    # ======================================================== estructura
     def _sidebar(self) -> QFrame:
         side = QFrame()
         side.setObjectName("side")
@@ -139,546 +163,857 @@ class MainWindow(QMainWindow):
         v = QVBoxLayout(side)
         v.setContentsMargins(14, 22, 14, 16)
         v.setSpacing(4)
-        logo = QLabel("fokus<span style='color:#2cc2b6'>.</span>")
+        logo = QLabel("fokus<span style='color:#35c6ba'>.</span>")
         logo.setObjectName("logo")
         v.addWidget(logo)
-        v.addWidget(QLabel("DeskFocus · escritorio"))
-        v.addSpacing(16)
+        v.addSpacing(18)
         self.nav = QButtonGroup(self)
-        for i, name in enumerate(["Panel principal", "Configuración", "Estadísticas"]):
+        for i, name in enumerate(["Ahora", "Mi semana", "Ajustes"]):
             b = QPushButton(name)
             b.setCheckable(True)
             b.setChecked(i == 0)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
             self.nav.addButton(b, i)
             v.addWidget(b)
         self.nav.idClicked.connect(self._go)
         v.addStretch(1)
-        priv = QLabel("El vídeo se procesa en este equipo. No se guarda ni se envía: solo se generan medidas numéricas.")
+        priv = QLabel("La cámara se analiza en tu equipo. No se graba ni se envía nada.")
         priv.setWordWrap(True)
         v.addWidget(priv)
         return side
 
     def _go(self, i: int) -> None:
+        self.nav.button(i).setChecked(True)
         self.stack.setCurrentIndex(i)
-        if i == 2:
+        if i == 1:
             self._refresh_stats()
 
-    def _head(self, v: QVBoxLayout, title: str) -> QHBoxLayout:
-        h = QHBoxLayout()
-        h.addWidget(label(title, "h1"))
-        h.addStretch(1)
-        v.addLayout(h)
-        return h
-
-    def _page(self) -> tuple[QWidget, QVBoxLayout]:
+    def _page(self, title: str) -> tuple[QWidget, QVBoxLayout, QHBoxLayout]:
         page = QWidget()
         page.setObjectName("page")
         v = QVBoxLayout(page)
         v.setContentsMargins(28, 24, 28, 28)
         v.setSpacing(14)
-        return page, v
+        h = QHBoxLayout()
+        h.addWidget(label(title, "h1"))
+        h.addStretch(1)
+        v.addLayout(h)
+        return page, v, h
 
-    def _panel(self) -> QWidget:
-        page, v = self._page()
-        h = self._head(v, "Panel principal")
-        self.chip = label("Sin sesión", "chip")
-        self.pause_btn = QPushButton("Pausar")
-        self.pause_btn.clicked.connect(self._pause)
-        self.toggle_btn = QPushButton("Iniciar sesión de trabajo")
-        self.toggle_btn.clicked.connect(self._toggle)
-        for w in (self.chip, self.pause_btn, self.toggle_btn):
-            h.addWidget(w)
+    # ------------------------------------------------------------ Ahora
+    def _now_page(self) -> QWidget:
+        page, v, h = self._page("Ahora")
+        self.pause_btn = button("Pausar", None, self._pause)
+        self.toggle_btn = button("Empezar sesión", "primary", self._toggle)
+        h.addWidget(self.pause_btn)
+        h.addWidget(self.toggle_btn)
+
+        self.banner = QFrame()
+        self.banner.setObjectName("banner")
+        bl = QHBoxLayout(self.banner)
+        bl.setContentsMargins(16, 10, 12, 10)
+        bl.addWidget(label("<b>¿Primera vez?</b> Configura Fokus en un minuto: elige cómo medir y deja que "
+                           "aprenda cómo te sientas.", wrap=True), 1)
+        bl.addWidget(button("Configurar", "primary", lambda: self.open_wizard(0)))
+        bl.addWidget(button("Ahora no", "ghost", self._dismiss_banner))
+        v.insertWidget(0, self.banner)
+
+        self.hero = Hero()
+        v.addWidget(self.hero)
 
         grid = QGridLayout()
         grid.setSpacing(12)
-        self.k = {
-            "dist": KpiCard("Distancia", TEAL), "light": KpiCard("Luz estimada", ORANGE),
-            "post": KpiCard("Postura", TEAL), "pomo": KpiCard("Pomodoro", ORANGE),
-            "pres": KpiCard("En el escritorio", TEAL), "fat": KpiCard("Cansancio", ORANGE, meter=True),
-        }
-        for i, c in enumerate(self.k.values()):
-            grid.addWidget(c, i // 3, i % 3)
-        for col in range(3):
-            grid.setColumnStretch(col, 1)
+        self.tiles = {k: CheckTile(ALERTS[k][0], HELP[k], compass=k == "head")
+                      for k in ("dist", "light", "post", "head", "fatigue")}
+        for i, t in enumerate(self.tiles.values()):
+            grid.addWidget(t, 0, i)
+            grid.setColumnStretch(i, 1)
         v.addLayout(grid)
 
-        body = QHBoxLayout()
-        body.setSpacing(14)
-        left, right = QVBoxLayout(), QVBoxLayout()
-        left.setSpacing(14)
-        right.setSpacing(14)
-
+        row = QHBoxLayout()
+        row.setSpacing(14)
         c, lay = card()
-        lay.addWidget(label("Evolución de la distancia · últimos 3 minutos", "h2"))
-        self.chart = DistanceChart()
-        lay.addWidget(self.chart)
-        left.addWidget(c)
-
+        lay.addWidget(label("Pausas", "h2"))
+        pr = QHBoxLayout()
+        self.ring = Ring()
+        pr.addWidget(self.ring)
+        pc = QVBoxLayout()
+        pc.addStretch(1)
+        self.pomo_next = label("", "muted", wrap=True)
+        pc.addWidget(self.pomo_next)
+        self.skip_btn = button("Descansar ahora", None, self._skip)
+        pc.addWidget(self.skip_btn, 0, Qt.AlignmentFlag.AlignLeft)
+        pc.addStretch(1)
+        pr.addLayout(pc, 1)
+        lay.addLayout(pr)
+        row.addWidget(c, 10)
         c, lay = card()
-        lay.addWidget(label("Lo que recibe el backend", "h2"))
-        self.payload = QPlainTextEdit("Inicia una sesión para ver la lectura enviada.")
-        self.payload.setReadOnly(True)
-        self.payload.setMinimumHeight(300)
-        lay.addWidget(self.payload)
-        lay.addWidget(label("Es el mismo JSON con webcam, simulación o ESP32: cambiar de fuente no toca las reglas "
-                            "ni la persistencia (RNF-04). Aquí las reglas y la base de datos (SQLite) corren en local.",
-                            "muted", wrap=True))
-        left.addWidget(c)
-        left.addStretch(1)
+        ah = QHBoxLayout()
+        ah.addWidget(label("Avisos", "h2"))
+        ah.addStretch(1)
+        self.dnd_btn = button("No molestar 30 min", None, self._dnd)
+        ah.addWidget(self.dnd_btn)
+        lay.addLayout(ah)
+        self.alert_list = AlertList()
+        self.alert_list.ack.connect(self._ack)
+        self.alert_list.mute.connect(self._mute)
+        lay.addWidget(self.alert_list)
+        lay.addStretch(1)
+        row.addWidget(c, 14)
+        v.addLayout(row)
 
-        c, lay = card()
-        self.src_title = label("", "h2")
-        lay.addWidget(self.src_title)
-        self.cam_box = QWidget()
-        cb = QVBoxLayout(self.cam_box)
-        cb.setContentsMargins(0, 0, 0, 0)
+        # modo demostración
+        self.demo, lay = card("demo")
+        dh = QHBoxLayout()
+        dh.addWidget(label("Modo demostración", "h2"))
+        dh.addStretch(1)
+        dh.addWidget(button("Usar mi cámara", "ghost", lambda: self._go(2)))
+        lay.addLayout(dh)
+        self.demo_note = label("", "muted", wrap=True)
+        lay.addWidget(self.demo_note)
+        chips = QGridLayout()
+        chips.setSpacing(8)
+        self.chip_btns: dict[str, QPushButton] = {}
+        for i, (key, name, toggle) in enumerate(SCENARIOS):
+            b = button(name, "chip")
+            b.setCheckable(toggle)
+            b.clicked.connect(lambda checked=False, k=key: self._scenario(k, checked))
+            self.chip_btns[key] = b
+            chips.addWidget(b, i // 6, i % 6)
+        lay.addLayout(chips)
+        fine = Fold("Ajuste fino")
+        fine.setStyleSheet("QFrame#card { border: none; }")
+        self.sliders: dict[str, tuple[QSlider, QLabel, str]] = {}
+        for key, name, lo, hi, unit in (("d", "Distancia", 30, 100, " cm"), ("l", "Luz", 0, 100, ""),
+                                        ("p", "Postura", 0, 100, ""), ("yaw", "Giro cabeza", -50, 50, "°"),
+                                        ("roll", "Ladeo cabeza", -30, 30, "°")):
+            r = QHBoxLayout()
+            n = label(name)
+            n.setMinimumWidth(110)
+            r.addWidget(n)
+            sl = QSlider(Qt.Orientation.Horizontal)
+            sl.setRange(lo, hi)
+            out = label("")
+            out.setMinimumWidth(56)
+            out.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            sl.valueChanged.connect(lambda val, k=key, o=out, u=unit: (setattr(self.sim, k, float(val)),
+                                                                      o.setText(f"{val}{u}")))
+            r.addWidget(sl, 1)
+            r.addWidget(out)
+            fine.lay.addLayout(r)
+            self.sliders[key] = (sl, out, unit)
+        lay.addWidget(fine)
+        self._sync_sliders()
+        v.addWidget(self.demo)
+
+        # cámara
+        self.camcard, lay = card()
+        chh = QHBoxLayout()
+        chh.addWidget(label("Tu cámara", "h2"))
+        chh.addStretch(1)
+        chh.addWidget(button("Volver a calibrar", None, lambda: self.open_wizard(2)))
+        lay.addLayout(chh)
+        cr = QHBoxLayout()
+        cr.setSpacing(16)
         self.preview = QLabel("Cámara apagada")
         self.preview.setFixedSize(320, 240)
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.preview.setStyleSheet("background: black; color: #9fb3c4; border-radius: 10px;")
-        cb.addWidget(self.preview, 0, Qt.AlignmentFlag.AlignHCenter)
-        self.cam_status = label("", "muted", wrap=True)
-        self.cam_info = label("Ojos y boca se analizan en cada fotograma, sin guardar imágenes.", "muted", wrap=True)
-        cb.addWidget(self.cam_status)
-        cb.addWidget(self.cam_info)
-        lay.addWidget(self.cam_box)
+        cr.addWidget(self.preview, 0, Qt.AlignmentFlag.AlignTop)
+        cc = QVBoxLayout()
+        self.cam_status = label("Cámara apagada.", "muted", wrap=True)
+        cc.addWidget(self.cam_status)
+        ag = QGridLayout()
+        ag.setSpacing(8)
+        self.angles: dict[str, QLabel] = {}
+        for i, (key, name) in enumerate((("yaw", "Giro"), ("pitch", "Arriba / abajo"), ("roll", "Ladeo"),
+                                         ("cam", "Ángulo de tu cara respecto a la cámara"))):
+            box = QLabel()
+            box.setStyleSheet("background: #eef3f7; border-radius: 10px; padding: 8px 10px;")
+            box.setTextFormat(Qt.TextFormat.RichText)
+            self.angles[key] = box
+            box.setProperty("name", name)
+            ag.addWidget(box, i // 3, i % 3, 1, 3 if key == "cam" else 1)
+        cc.addLayout(ag)
+        self.cam_info = label("", "muted", wrap=True)
+        cc.addWidget(self.cam_info)
+        cc.addWidget(label("Solo se usan números (distancia, apertura de ojos, giro de la cabeza). "
+                           "La imagen no sale de tu equipo.", "muted", wrap=True))
+        cc.addStretch(1)
+        cr.addLayout(cc, 1)
+        lay.addLayout(cr)
+        v.addWidget(self.camcard)
 
-        self.sim_box = QWidget()
-        sb = QVBoxLayout(self.sim_box)
-        sb.setContentsMargins(0, 0, 0, 0)
-        self.sliders: dict[str, tuple[QSlider, QLabel]] = {}
-        for key, name, lo, hi, unit in (("d", "Distancia", 30, 100, " cm"), ("l", "Luz", 0, 100, ""),
-                                        ("p", "Postura", 0, 100, "")):
-            row = QHBoxLayout()
-            row.addWidget(label(name), 0)
-            sl = QSlider(Qt.Orientation.Horizontal)
-            sl.setRange(lo, hi)
-            sl.setValue(int(getattr(self.sim, key)))
-            out = label(f"{sl.value()}{unit}")
-            out.setMinimumWidth(52)
-            out.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            sl.valueChanged.connect(lambda val, k=key, o=out, u=unit: (setattr(self.sim, k, float(val)),
-                                                                      o.setText(f"{val}{u}")))
-            row.addWidget(sl, 1)
-            row.addWidget(out)
-            sb.addLayout(row)
-            self.sliders[key] = (sl, out)
-        pg = QGridLayout()
-        pg.setSpacing(6)
-        buttons = [(n, lambda _=False, vals=vals, n=n: self._preset(n, vals)) for n, vals in PRESETS]
-        self.toggles: dict[str, QPushButton] = {}
-        for i, (n, fn) in enumerate(buttons):
-            b = QPushButton(n)
-            b.clicked.connect(fn)
-            pg.addWidget(b, i // 3, i % 3)
-        extra = [("away", "Ausente", True), ("drowsy", "Somnoliento", True), ("sleep", "Ojos cerrados", True),
-                 ("yawn", "Bostezo", False), ("nod", "Cabezada", False)]
-        for j, (key, n, toggle) in enumerate(extra, start=len(buttons)):
-            b = QPushButton(n)
-            b.setCheckable(toggle)
-            b.clicked.connect(lambda checked=False, k=key: self._sim_event(k, checked))
-            if toggle:
-                self.toggles[key] = b
-            pg.addWidget(b, j // 3, j % 3)
-        sb.addLayout(pg)
-        sb.addWidget(label("Mueve los controles o pulsa un escenario. Un aviso salta cuando el problema dura 10 s; "
-                           "ojos cerrados avisa a los 2 s; somnoliento, bostezos y cabezadas suben la puntuación "
-                           "de cansancio. Correcto lo devuelve todo a la normalidad.", "muted", wrap=True))
-        lay.addWidget(self.sim_box)
-        right.addWidget(c)
-
-        c, lay = card()
-        lay.addWidget(label("Alertas recientes", "h2"))
-        self.alerts_lbl = label("", wrap=True)
-        self.alerts_lbl.setTextFormat(Qt.TextFormat.RichText)
-        lay.addWidget(self.alerts_lbl)
-        right.addWidget(c)
-        right.addStretch(1)
-
-        body.addLayout(left, 17)
-        body.addLayout(right, 10)
-        v.addLayout(body)
-        return page
-
-    def _config(self) -> QWidget:
-        page, v = self._page()
-        h = self._head(v, "Configuración")
-        reset = QPushButton("Restablecer valores")
-        reset.setObjectName("danger")
-        reset.clicked.connect(self._reset)
-        h.addWidget(reset)
-
-        cols = QHBoxLayout()
-        cols.setSpacing(14)
-        left = QVBoxLayout()
-        left.setSpacing(14)
-
-        c, lay = card()
-        lay.addWidget(label("Fuente de datos preferida", "h2"))
-        self.src_group = QButtonGroup(self)
-        for key, title, desc in (
-                ("cam", "Webcam del equipo", "Modo previsto. Landmarks faciales con MediaPipe, en local. "
-                                             "Necesita permiso de cámara."),
-                ("sim", "Simulación", "Para demostrar y probar las reglas sin cámara."),
-                ("esp", "ESP32 + sensores", "Alternativa. Aquí se simula: HC-SR04, LDR y flexor.")):
-            rb = QRadioButton(title)
-            rb.setProperty("key", key)
-            self.src_group.addButton(rb)
-            lay.addWidget(rb)
-            lay.addWidget(label(desc, "muted", wrap=True))
-        self.src_group.buttonToggled.connect(self._source_changed)
-        row = QHBoxLayout()
-        row.addWidget(label("Número de cámara"))
-        row.addStretch(1)
-        self.cam_index = QSpinBox()
-        self.cam_index.setRange(0, 9)
-        self.cam_index.valueChanged.connect(lambda val: self._set("camera_index", val))
-        row.addWidget(self.cam_index)
-        lay.addLayout(row)
-        left.addWidget(c)
-
-        c, lay = card()
-        lay.addWidget(label("Calibración", "h2"))
-        lay.addWidget(label("1. Pon la fuente en Webcam e inicia una sesión.\n"
-                            "2. Siéntate recto a una distancia medida con flexómetro.\n"
-                            "3. Escribe esa distancia y pulsa Calibrar.", wrap=True))
-        row = QHBoxLayout()
-        row.addWidget(label("Distancia medida (cm)"))
-        row.addStretch(1)
-        self.cal_dist = QSpinBox()
-        self.cal_dist.setRange(30, 120)
-        self.cal_dist.setValue(60)
-        row.addWidget(self.cal_dist)
-        lay.addLayout(row)
-        row = QHBoxLayout()
-        b = QPushButton("Calibrar ahora")
-        b.setObjectName("primary")
-        b.clicked.connect(self._calibrate)
-        row.addWidget(b)
-        self.cal_chip = label("", "chip")
-        row.addWidget(self.cal_chip)
-        row.addStretch(1)
-        lay.addLayout(row)
-        lay.addWidget(label("Sin calibrar, la distancia se calcula con una óptica típica de webcam y puede fallar "
-                            "en varios centímetros (riesgo R1). Los ojos se recalibran solos en los primeros 30 s "
-                            "de cada sesión.", "muted", wrap=True))
-        left.addWidget(c)
-        left.addStretch(1)
-
-        c, lay = card()
-        lay.addWidget(label("Umbrales configurables", "h2"))
-        g = QGridLayout()
-        g.setVerticalSpacing(10)
-        self.inputs: dict[str, QSpinBox | QCheckBox] = {}
-        for i, (key, title, helptext, lo, hi) in enumerate(FIELDS):
-            box = QVBoxLayout()
-            box.setSpacing(0)
-            box.addWidget(label(f"<b>{title}</b>"))
-            box.addWidget(label(helptext, "muted"))
-            g.addLayout(box, i, 0)
-            sp = QSpinBox()
-            sp.setRange(lo, hi)
-            sp.valueChanged.connect(lambda val, k=key: self._set(k, val))
-            g.addWidget(sp, i, 1)
-            self.inputs[key] = sp
-        for j, (key, title) in enumerate((("alerts", "Avisos en pantalla y en el sistema"),
-                                          ("sound", "Sonido de alertas")), start=len(FIELDS)):
-            cb = QCheckBox(title)
-            cb.toggled.connect(lambda val, k=key: self._set(k, val))
-            g.addWidget(cb, j, 0, 1, 2)
-            self.inputs[key] = cb
-        lay.addLayout(g)
-
-        cols.addLayout(left, 1)
-        cols.addWidget(c, 1, Qt.AlignmentFlag.AlignTop)
-        v.addLayout(cols)
+        tech = Fold("Detalles técnicos")
+        th = QHBoxLayout()
+        th.setSpacing(16)
+        l1 = QVBoxLayout()
+        l1.addWidget(label("<b>Distancia en los últimos 3 minutos</b>"))
+        self.chart = DistanceChart()
+        l1.addWidget(self.chart)
+        th.addLayout(l1, 14)
+        l2 = QVBoxLayout()
+        l2.addWidget(label("<b>Lectura enviada al backend</b>"))
+        self.payload = QPlainTextEdit("Empieza una sesión para ver la lectura.")
+        self.payload.setReadOnly(True)
+        self.payload.setMinimumHeight(320)
+        l2.addWidget(self.payload)
+        l2.addWidget(label("El mismo JSON llega con cámara, demostración o sensores ESP32 (RNF-04). Las reglas y "
+                           "la base de datos (SQLite) corren en local.", "muted", wrap=True))
+        th.addLayout(l2, 10)
+        tech.lay.addLayout(th)
+        v.addWidget(tech)
         v.addStretch(1)
         return page
 
-    def _stats(self) -> QWidget:
-        page, v = self._page()
-        h = self._head(v, "Estadísticas")
-        chip = label("Últimos 7 días", "chip")
-        chip.setProperty("state", "off")
-        h.addWidget(chip)
-        self.clear_btn = QPushButton("Borrar ejemplos")
-        self.clear_btn.clicked.connect(self._clear_samples)
+    # ------------------------------------------------------------ Mi semana
+    def _week_page(self) -> QWidget:
+        page, v, h = self._page("Mi semana")
+        h.addWidget(button("Descargar mis datos (CSV)", None, self._export))
+        self.clear_btn = button("Quitar datos de ejemplo", None, self._clear_samples)
         h.addWidget(self.clear_btn)
 
-        row = QHBoxLayout()
-        row.setSpacing(12)
-        self.st = {"time": KpiCard("Tiempo registrado", TEAL), "alerts": KpiCard("Número de alertas", ORANGE),
-                   "pos": KpiCard("Postura favorable", TEAL)}
-        for c in self.st.values():
-            row.addWidget(c, 1)
-        v.addLayout(row)
-
-        mid = QHBoxLayout()
-        mid.setSpacing(14)
         c, lay = card()
-        lay.addWidget(label("Alertas por día", "h2"))
+        lay.setContentsMargins(22, 20, 22, 20)
+        self.in_t = label("", "big", wrap=True)
+        self.in_d = label("", "muted", wrap=True)
+        self.in_d.setStyleSheet("font-size: 14px;")
+        lay.addWidget(self.in_t)
+        lay.addWidget(self.in_d)
+        v.addWidget(c)
+
+        g = QGridLayout()
+        g.setSpacing(12)
+        self.kpis: dict[str, tuple[QLabel, QLabel]] = {}
+        for i, (key, title) in enumerate((("time", "Tiempo trabajando"), ("rate", "Avisos por hora"),
+                                          ("pos", "Con buena postura"), ("dist", "Distancia media"),
+                                          ("head", "Con la cabeza de frente"), ("fat", "Cansancio medio"))):
+            c, lay = card()
+            lay.setSpacing(2)
+            lay.addWidget(label(title, "small"))
+            val, sub = label("–", "kpi"), label("", "muted", wrap=True)
+            lay.addWidget(val)
+            lay.addWidget(sub)
+            self.kpis[key] = (val, sub)
+            g.addWidget(c, i // 3, i % 3)
+            g.setColumnStretch(i % 3, 1)
+        v.addLayout(g)
+
+        row = QHBoxLayout()
+        row.setSpacing(14)
+        c, lay = card()
+        lay.addWidget(label("Tiempo frente a la pantalla", "h2"))
+        self.tbars = BarsChart(fmt=lambda s: "0" if not s else (f"{s / 3600:.1f} h".replace(".", ",")
+                                                                 if s >= 3600 else f"{round(s / 60)} m"),
+                               min_max=1800)
+        lay.addWidget(self.tbars)
+        row.addWidget(c, 1)
+        c, lay = card()
+        lay.addWidget(label("Avisos por día", "h2"))
         self.bars = BarsChart()
         lay.addWidget(self.bars)
         legend = "   ".join(f"<span style='color:{col}'>■</span> {name}" for name, _, _, col in ALERTS.values())
         lg = label(legend, "muted", wrap=True)
         lg.setTextFormat(Qt.TextFormat.RichText)
         lay.addWidget(lg)
-        mid.addWidget(c, 17)
-        c, lay = card()
-        lay.addWidget(label("Recomendaciones", "h2"))
-        self.recs = label("", wrap=True)
-        self.recs.setTextFormat(Qt.TextFormat.RichText)
-        lay.addWidget(self.recs)
-        lay.addStretch(1)
-        mid.addWidget(c, 10)
-        v.addLayout(mid)
+        row.addWidget(c, 1)
+        v.addLayout(row)
 
+        row = QHBoxLayout()
+        row.setSpacing(14)
         c, lay = card()
-        lay.addWidget(label("Sesiones", "h2"))
-        self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(["Inicio", "Fuente", "Duración", "Alertas", "Postura"])
+        lay.addWidget(label("Tu última sesión, minuto a minuto", "h2"))
+        self.last_s = label("", "muted", wrap=True)
+        lay.addWidget(self.last_s)
+        self.line = LineChart()
+        lay.addWidget(self.line)
+        lg = label(f"<span style='color:{TEAL}'>━</span> Postura &nbsp;&nbsp; <span style='color:{NAVY}'>━</span> "
+                   f"Cabeza de frente &nbsp;&nbsp; <span style='color:{VIOLET}'>━</span> Cansancio", "muted")
+        lg.setTextFormat(Qt.TextFormat.RichText)
+        lay.addWidget(lg)
+        row.addWidget(c, 14)
+        c, lay = card()
+        lay.addWidget(label("Qué puedes mejorar", "h2"))
+        self.tips = QVBoxLayout()
+        self.tips.setSpacing(8)
+        lay.addLayout(self.tips)
+        lay.addStretch(1)
+        row.addWidget(c, 10)
+        v.addLayout(row)
+
+        hist = Fold("Historial de sesiones")
+        self.table = QTableWidget(0, 7)
+        self.table.setHorizontalHeaderLabels(["Inicio", "Cómo se midió", "Duración", "Avisos", "Buena postura",
+                                              "Distancia", "De frente"])
         self.table.verticalHeader().setVisible(False)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
-        self.table.setMinimumHeight(260)
-        lay.addWidget(self.table)
-        self.sample_note = label("Las sesiones marcadas como ejemplo son datos de demostración, no mediciones reales.",
-                                 "muted")
-        lay.addWidget(self.sample_note)
+        self.table.setMinimumHeight(280)
+        hist.lay.addWidget(self.table)
+        self.sample_note = label("Las sesiones marcadas como ejemplo son datos de demostración.", "muted")
+        hist.lay.addWidget(self.sample_note)
+        v.addWidget(hist)
+        v.addStretch(1)
+        return page
+
+    # ------------------------------------------------------------ Ajustes
+    def _settings_page(self) -> QWidget:
+        page, v, _ = self._page("Ajustes")
+
+        c, lay = card()
+        lay.addWidget(label("Cómo te medimos", "h2"))
+        lay.addWidget(label("Elige de dónde salen los datos. Puedes cambiarlo cuando quieras.", "muted"))
+        r = QHBoxLayout()
+        self.src_opts: dict[str, OptionCard] = {}
+        for key in ("cam", "sim", "esp"):
+            o = OptionCard(SOURCE_TITLES[key], SOURCE_HELP[key])
+            o.clicked.connect(lambda _=False, k=key: self.set_source(k))
+            self.src_opts[key] = o
+            r.addWidget(o)
+        lay.addLayout(r)
+        r = QHBoxLayout()
+        self.cal_btn = button("Calibrar ahora", None, lambda: self.open_wizard(2))
+        r.addWidget(self.cal_btn)
+        self.cal_st = label("", "muted")
+        r.addWidget(self.cal_st)
+        r.addStretch(1)
+        r.addWidget(label("Número de cámara"))
+        self.cam_index = QSpinBox()
+        self.cam_index.setRange(0, 9)
+        self.cam_index.valueChanged.connect(lambda val: self._set("camera_index", val))
+        r.addWidget(self.cam_index)
+        lay.addLayout(r)
+        v.addWidget(c)
+
+        c, lay = card()
+        lay.addWidget(label("Avisos", "h2"))
+        lay.addWidget(label("Cuánto esperamos antes de avisarte y cada cuánto repetimos un aviso.", "muted"))
+        self.sens = Segmented([("suave", "Suave"), ("normal", "Normal"), ("estricta", "Estricta")])
+        self.sens.changed.connect(self._set_sens)
+        lay.addWidget(self.sens)
+        self.sens_note = label("", "muted", wrap=True)
+        lay.addWidget(self.sens_note)
+        self.chk: dict[str, QCheckBox] = {}
+        for key, title in (("alerts", "Mostrar avisos en pantalla y en el sistema"),
+                           ("sound", "Sonido: un pitido corto; tres si parece que te duermes")):
+            cb = QCheckBox(title)
+            cb.toggled.connect(lambda val, k=key: self._set(k, val))
+            self.chk[key] = cb
+            lay.addWidget(cb)
+        v.addWidget(c)
+
+        c, lay = card()
+        lay.addWidget(label("Pausas", "h2"))
+        lay.addWidget(label("Bloques de concentración con un descanso al final (técnica Pomodoro).", "muted"))
+        self.pomos = Segmented([(f"{a},{b}", f"{a} + {b} min") for a, b in POMOS])
+        self.pomos.changed.connect(self._set_pomo)
+        lay.addWidget(self.pomos)
+        v.addWidget(c)
+
+        adv = Fold("Opciones avanzadas")
+        g = QGridLayout()
+        g.setVerticalSpacing(10)
+        self.inputs: dict[str, QSpinBox | QDoubleSpinBox] = {}
+        for i, (key, title, helptext, lo, hi, step) in enumerate(FIELDS):
+            box = QVBoxLayout()
+            box.setSpacing(0)
+            box.addWidget(label(f"<b>{title}</b>"))
+            box.addWidget(label(helptext, "muted"))
+            g.addLayout(box, i, 0)
+            sp = QDoubleSpinBox() if step < 1 else QSpinBox()
+            sp.setRange(lo, hi)
+            if step < 1:
+                sp.setSingleStep(step)
+                sp.setDecimals(1)
+            sp.valueChanged.connect(lambda val, k=key: self._set_field(k, val))
+            g.addWidget(sp, i, 1)
+            self.inputs[key] = sp
+        g.setColumnStretch(0, 1)
+        adv.lay.addLayout(g)
+        adv.lay.addWidget(button("Volver a los valores recomendados", "danger", self._reset),
+                          0, Qt.AlignmentFlag.AlignLeft)
+        v.addWidget(adv)
+
+        c, lay = card()
+        lay.addWidget(label("Tus datos", "h2"))
+        lay.addWidget(label("Se guardan solo en este equipo, cada pocos segundos mientras dura la sesión.", "muted"))
+        r = QHBoxLayout()
+        r.addWidget(button("Ver la configuración guiada", None, lambda: self.open_wizard(0)))
+        r.addWidget(button("Borrar todo el historial", "danger", self._wipe))
+        r.addStretch(1)
+        lay.addLayout(r)
         v.addWidget(c)
         v.addStretch(1)
         return page
 
-    # ---------- ajustes ----------
-    def _sync_config(self) -> None:
+    # ======================================================== ajustes
+    def _sync_settings(self) -> None:
+        s = self.s
         for key, w in self.inputs.items():
             w.blockSignals(True)
-            if isinstance(w, QCheckBox):
-                w.setChecked(bool(getattr(self.s, key)))
-            else:
-                w.setValue(int(getattr(self.s, key)))
+            w.setValue(getattr(s, key))
             w.blockSignals(False)
-        self.src_group.blockSignals(True)
-        for b in self.src_group.buttons():
-            b.setChecked(b.property("key") == self.s.source)
-        self.src_group.blockSignals(False)
+        for key, cb in self.chk.items():
+            cb.blockSignals(True)
+            cb.setChecked(bool(getattr(s, key)))
+            cb.blockSignals(False)
+        for k, o in self.src_opts.items():
+            o.setChecked(k == s.source)
         self.cam_index.blockSignals(True)
-        self.cam_index.setValue(self.s.camera_index)
+        self.cam_index.setValue(s.camera_index)
         self.cam_index.blockSignals(False)
-        if self.cal:
-            self.cal_chip.setText(f"Calibrada a {self.cal['distance_cm']:g} cm")
-            self.cal_chip.setProperty("state", "")
+        self.sens.select(s.sens if s.sens in SENS else None)
+        self.sens_note.setText(SENS_NOTES.get(s.sens, SENS_NOTES["custom"]))
+        self.pomos.select(f"{s.pomo_min},{s.break_min}")
+        self.cal_btn.setEnabled(s.source == "cam")
+        if s.source != "cam":
+            self.cal_st.setText("La calibración solo hace falta con la cámara.")
+        elif self.cal:
+            self.cal_st.setText(f"Calibrado a {self.cal['distance_cm']:g} cm.")
         else:
-            self.cal_chip.setText("Sin calibrar")
-            self.cal_chip.setProperty("state", "off")
-        repolish(self.cal_chip)
+            self.cal_st.setText("Aún sin calibrar.")
+        self.banner.setVisible(not s.welcomed)
+        self.demo.setVisible(s.source != "cam")
+        self.camcard.setVisible(s.source == "cam")
+        self.demo_note.setText(
+            "Estás usando los sensores ESP32 simulados. Prueba distancia, luz y postura." if s.source == "esp"
+            else "Simula situaciones y mira cómo responde Fokus. Los avisos saltan cuando el problema dura "
+                 "unos segundos.")
+
+    def _save(self) -> None:
+        self.store.save_settings(self.s)
 
     def _set(self, key: str, value) -> None:
         setattr(self.s, key, value)
-        self.store.save_settings(self.s)
-        if key == "min_dist" and self.session:
-            self.chart.update_data(self.session.series, self.s.min_dist)
+        self._save()
 
-    def _source_changed(self, button, checked: bool) -> None:
-        if not checked:
-            return
+    def _set_field(self, key: str, value) -> None:
+        setattr(self.s, key, value)
+        if key in SENS_KEYS:
+            self.s.sens = "custom"
+        self._save()
+        self._sync_settings()
+
+    def _set_sens(self, key: str) -> None:
+        for k, v in SENS[key].items():
+            setattr(self.s, k, v)
+        self.s.sens = key
+        self._save()
+        self._sync_settings()
+
+    def _set_pomo(self, key: str) -> None:
+        a, b = (int(x) for x in key.split(","))
+        self.s.pomo_min, self.s.break_min = a, b
         if self.session:
-            self._end()
-        self.s.source = button.property("key")
-        self.sim.esp = self.s.source == "esp"
-        self.store.save_settings(self.s)
-        self._apply_source_ui()
-        self.toasts.show_toast("Fuente cambiada", f"{SOURCE_TITLES[self.s.source]}. "
-                               "El contrato JSON y las reglas no cambian.", TEAL, 4000)
-
-    def _apply_source_ui(self) -> None:
-        self.src_title.setText(SOURCE_TITLES[self.s.source])
-        self.cam_box.setVisible(self.s.source == "cam")
-        self.sim_box.setVisible(self.s.source != "cam")
+            self.session.pomo.work_s, self.session.pomo.break_s = a * 60, b * 60
+            if self.session.pomo.phase == "work":
+                self.session.pomo.left = min(self.session.pomo.left, a * 60)
+        self._save()
+        self._sync_settings()
+        self._render_pomo()
 
     def _reset(self) -> None:
-        source = self.s.source
-        self.s.__dict__.update(Settings(source=source).__dict__)
-        self.store.save_settings(self.s)
-        self.cal = None
-        self.store.save_calibration(None)
-        self._sync_config()
-        self.toasts.show_toast("Valores restablecidos", "Umbrales por defecto y calibración borrada.", TEAL, 4000)
+        keep = {k: getattr(self.s, k) for k in ("source", "camera_index", "welcomed")}
+        self.s.__dict__.update(Settings(**keep).__dict__)
+        self._save()
+        self._sync_settings()
+        self.toasts.show_toast("Valores recomendados", "Hemos vuelto a los valores por defecto.", TEAL, 4000)
 
-    def _calibrate(self) -> None:
-        if self.s.source != "cam" or not self.cam:
-            self.toasts.show_toast("No se puede calibrar", "Elige Webcam, inicia una sesión y colócate "
-                                   "frente a la cámara.", RED)
+    def set_source(self, key: str, quiet: bool = False) -> None:
+        if key == self.s.source:
+            self._sync_settings()
             return
-        cal = self.cam.calibrate(float(self.cal_dist.value()))
-        if cal is None:
-            self.toasts.show_toast("No se puede calibrar", "No se ve tu cara en la cámara.", RED)
-            return
-        self.cal = cal
-        self.store.save_calibration(cal)
-        self._sync_config()
-        self.toasts.show_toast("Calibración guardada", f"Referencia de distancia y postura a {cal['distance_cm']:g} cm. "
-                               "Los ojos se recalibran en los próximos 30 s.", TEAL)
-
-    # ---------- simulación ----------
-    def _preset(self, name: str, vals: tuple[int, int, int]) -> None:
-        if name == "Correcto":
-            self.sim.normal()
-            for b in self.toggles.values():
-                b.setChecked(False)
-        for key, val in zip("dlp", vals):
-            self.sliders[key][0].setValue(val)
-
-    def _sim_event(self, key: str, checked: bool) -> None:
-        now = time.monotonic()
-        if key == "away":
-            self.sim.away = checked
-        elif key == "drowsy":
-            self.sim.drowsy = checked
-        elif key == "sleep":
-            self.sim.sleep_since = now if checked else None
-        elif key == "yawn":
-            self.sim.yawns.append(now)
-        elif key == "nod":
-            self.sim.nods.append(now)
-
-    # ---------- sesión ----------
-    def _toggle(self) -> None:
         if self.session:
             self._end()
-        else:
-            self._begin()
+        self.s.source = key
+        self.sim.esp = key == "esp"
+        self._save()
+        self._sync_settings()
+        if not quiet:
+            self.toasts.show_toast("Listo", f"{SOURCE_TITLES[key]}. Empieza una sesión cuando quieras.", TEAL, 4000)
 
-    def _begin(self) -> None:
-        if self.s.source == "cam":
+    def _dismiss_banner(self) -> None:
+        self.s.welcomed = True
+        self._save()
+        self.banner.setVisible(False)
+
+    # ======================================================== cámara y asistente
+    def open_wizard(self, step: int = 0) -> None:
+        from .wizard import SetupWizard
+        if step == 2 and self.s.source != "cam":
+            self.set_source("cam", quiet=True)
+        self.wizard = SetupWizard(self, step)
+        self.wizard.open()
+
+    def wizard_closed(self) -> None:
+        self.wizard = None
+        self.s.welcomed = True
+        self._save()
+        self.banner.setVisible(False)
+        if not self.session:
+            self.release_camera()
+
+    def ensure_camera(self) -> None:
+        if self.cam is None:
             self.cam = CameraWorker(self.s.camera_index, self.cal)
-            self.cam.frame.connect(lambda img: self.preview.setPixmap(QPixmap.fromImage(img)))
+            self.cam.frame.connect(self._frame)
             self.cam.status.connect(self.cam_status.setText)
             self.cam.failed.connect(self._cam_failed)
             self.cam_status.setText("Abriendo la cámara…")
             self.cam.start()
-        self.session = Session(self.store, self.s, SOURCE_MODES[self.s.source], datetime.now())
-        self._set_state(False)
-        self._render_alerts()
 
-    def _cam_failed(self, msg: str) -> None:
-        self.toasts.show_toast("No se pudo usar la cámara", msg, RED, 9000)
-        self._end()
-
-    def _end(self) -> None:
+    def release_camera(self) -> None:
         if self.cam:
             self.cam.stop()
             self.cam = None
-            self.preview.clear()
-            self.preview.setText("Cámara apagada")
-            self.cam_status.setText("")
+        self.preview.clear()
+        self.preview.setText("Cámara apagada")
+        self.cam_status.setText("Cámara apagada.")
+
+    def _frame(self, img: QImage) -> None:
+        if self.camcard.isVisible():
+            self.preview.setPixmap(QPixmap.fromImage(img))
+        if self.wizard:
+            self.wizard.frame(img)
+
+    def _cam_failed(self, msg: str) -> None:
+        self.cam = None
+        if self.wizard:
+            self.wizard.camera_failed(msg)
+        else:
+            self.toasts.show_toast("No podemos usar la cámara", msg, RED, 9000)
+        if self.session:
+            self._end()
+
+    def calibrate(self, dist_cm: float) -> bool:
+        cal = self.cam.calibrate(dist_cm) if self.cam else None
+        if cal is None:
+            self.toasts.show_toast("No te vemos", "Colócate frente a la cámara y vuelve a intentarlo.", RED)
+            return False
+        self.cal = cal
+        self.store.save_calibration(cal)
+        self._sync_settings()
+        self.toasts.show_toast("Calibración guardada", f"Ya sabemos cómo te sientas a {cal['distance_cm']:g} cm "
+                               "y cuál es tu posición «de frente».", TEAL)
+        return True
+
+    def start_from_wizard(self) -> None:
+        self._go(0)
+        if self.session:
+            self._end()
+        self._begin()
+
+    # ======================================================== demostración
+    def _sync_sliders(self) -> None:
+        for key, (sl, out, unit) in self.sliders.items():
+            sl.blockSignals(True)
+            sl.setValue(int(getattr(self.sim, key)))
+            sl.blockSignals(False)
+            out.setText(f"{int(getattr(self.sim, key))}{unit}")
+
+    def _scenario(self, key: str, checked: bool) -> None:
+        now, sim = time.monotonic(), self.sim
+        if key == "ok":
+            sim.normal()
+            sim.d, sim.l, sim.p, sim.yaw, sim.roll = 64.0, 58.0, 86.0, 0.0, 0.0
+            for b in self.chip_btns.values():
+                b.setChecked(False)
+        elif key == "near":
+            sim.d = 42.0
+        elif key == "dark":
+            sim.l = 18.0
+        elif key == "slouch":
+            sim.p = 40.0
+        elif key == "side":
+            sim.yaw = 0.0 if sim.yaw > 20 else 35.0
+        elif key == "tilt":
+            sim.roll = 0.0 if sim.roll > 10 else 20.0
+        elif key == "away":
+            sim.away = checked
+        elif key == "drowsy":
+            sim.drowsy = checked
+        elif key == "sleep":
+            sim.sleep_since = now if checked else None
+        elif key == "yawn":
+            sim.yawns.append(now)
+        elif key == "nod":
+            sim.nods.append(now)
+        self._sync_sliders()
+        if not self.session:
+            self.toasts.show_toast("Empieza una sesión", "Pulsa «Empezar sesión» para ver cómo responde Fokus.",
+                                   TEAL, 3500)
+
+    # ======================================================== sesión
+    def _toggle(self) -> None:
+        self._end() if self.session else self._begin()
+
+    def _begin(self) -> None:
+        if self.s.source == "cam":
+            self.ensure_camera()
+        self.session = Session(self.store, self.s, SOURCE_MODES[self.s.source], datetime.now())
+        self.last = None
+        self._render_now()
+        self._render_alerts()
+
+    def _end(self) -> None:
         if self.session:
             summary = self.session.end(datetime.now())
             if summary["saved"]:
-                self.toasts.show_toast("Sesión guardada", f"{dur(summary['duration_s'])} · {summary['alerts']} alertas",
-                                       TEAL, 4000)
+                self.toasts.show_toast("Sesión guardada", f"{dur(summary['duration_s'])} · {summary['alerts']} "
+                                       "avisos. Tienes el resumen en «Mi semana».", TEAL, 5000)
             self.session = None
-        self._set_state(False)
+        if not self.wizard:
+            self.release_camera()
+        self.last = None
+        self._render_now()
         self._render_alerts()
         self._refresh_stats()
 
     def _pause(self) -> None:
         if self.session:
             self.session.paused = not self.session.paused
-            self._set_state(False)
+            self._render_now()
 
-    def _set_state(self, away: bool) -> None:
-        on = self.session is not None
-        self.toggle_btn.setText("Finalizar sesión" if on else "Iniciar sesión de trabajo")
-        self.toggle_btn.setObjectName("" if on else "primary")
-        repolish(self.toggle_btn)
-        self.pause_btn.setVisible(on)
-        self.pause_btn.setText("Reanudar" if on and self.session.paused else "Pausar")
-        if not on:
-            text, state = "Sin sesión", "off"
-        elif self.session.paused:
-            text, state = "En pausa", "warn"
-        elif away:
-            text, state = "Fuera del escritorio", "warn"
+    def _skip(self) -> None:
+        ses = self.session
+        if not ses:
+            return
+        if ses.pomo.phase == "work":
+            ses.pomo.phase, ses.pomo.left = "break", ses.pomo.break_s
+            self.toasts.show_toast("Descanso", f"Buen momento para levantarte. Volvemos en {self.s.break_min} min.",
+                                   VIOLET)
         else:
-            text, state = "Sesión en curso", ""
-        self.chip.setText(text)
-        self.chip.setProperty("state", state)
-        repolish(self.chip)
+            ses.pomo.phase, ses.pomo.left = "work", ses.pomo.work_s
+        self._render_pomo()
+
+    def _dnd(self) -> None:
+        now = time.monotonic()
+        if self.dnd_until > now:
+            self.dnd_until = 0.0
+            self.toasts.show_toast("Avisos activados", "Volvemos a avisarte con normalidad.", TEAL, 3500)
+        else:
+            self.dnd_until = now + 30 * 60
+            until = datetime.now() + timedelta(minutes=30)
+            self.toasts.show_toast("No molestar", f"Hasta las {until:%H:%M} solo te avisaremos si parece que te "
+                                   "duermes.", TEAL, 4500)
+        if self.session:
+            self.session.rules.dnd_until = self.dnd_until
+        self._render_alerts()
+        self._render_now()
+
+    def _ack(self, idx: int) -> None:
+        if self.session and 0 <= idx < len(self.session.alerts):
+            k, at = self.session.alerts[idx][:2]
+            self.session.alerts[idx] = (k, at, True)
+        self._render_alerts()
+
+    def _mute(self, key: str) -> None:
+        if not self.session:
+            return
+        self.session.rules.mute(key, time.monotonic() + 15 * 60)
+        until = datetime.now() + timedelta(minutes=15)
+        self.toasts.show_toast("Aviso silenciado", f"{ALERTS[key][0]}: no te avisaremos hasta las {until:%H:%M}.",
+                               TEAL, 4000)
+        self._render_alerts()
 
     def _tick(self) -> None:
         if not self.session or self.session.paused:
             return
         now, wall = time.monotonic(), datetime.now()
+        self.session.rules.dnd_until = self.dnd_until
         r = self.cam.snapshot(now) if self.cam else self.sim.read(now)
         res = self.session.tick(r, now, wall)
+        self.last = (res, r)
         self.payload.setPlainText("POST /api/v1/readings\n" + json.dumps(res.payload, indent=2, ensure_ascii=False))
         for k in res.raised:
             self._notify(k)
         if res.returned_after:
-            self.toasts.show_toast("De vuelta al escritorio", f"Has estado fuera {dur(res.returned_after)}.", TEAL)
+            self.toasts.show_toast("Bienvenido de vuelta", f"Has estado fuera {dur(res.returned_after)}.", TEAL)
         if res.break_over:
-            self.toasts.show_toast("Fin del descanso", "Empieza otro bloque de trabajo.", TEAL)
-        self._render_live(res, now, r.fatigue)
+            self.toasts.show_toast("Fin del descanso", "Vuelve cuando quieras: empieza otro bloque de concentración.",
+                                   TEAL)
         self.chart.update_data(self.session.series, self.s.min_dist)
-        self._set_state(res.away)
-        if self.cam and self.cam.has_model:
-            p, f = res.payload, r.fatigue
+        self._render_now()
+        if self.stack.currentIndex() == 1 and self.session.sec % 10 == 0:
+            self._refresh_stats()
+
+    # ======================================================== pintar «Ahora»
+    def _wait(self, key: str) -> str:
+        if not self.session:
+            return ""
+        st = self.session.rules.state.get(key)
+        w = self.session.rules.watching(key, time.monotonic())
+        if w is None or st is None:
+            return ""
+        return f" Avisamos en {max(0, round(st.persist - w))} s."
+
+    def _checks(self) -> dict[str, tuple[str, str, str, str, float | None]]:
+        s = self.s
+        out = {k: ("off", "Sin datos", "–", "", None) for k in self.tiles}
+        if not self.session or not self.last:
+            return out
+        res, r = self.last
+        p = res.payload
+        d, lt, ps = p["distanceCm"], p["lightEstimate"], p["postureScore"]
+        if d is not None:
+            ok = d >= s.min_dist
+            out["dist"] = ("ok" if ok else "warn", "Bien" if ok else "Corrige", f"{round(d)} cm",
+                           ("Buena distancia." if ok else f"Demasiado cerca: ideal más de {s.min_dist:g} cm.")
+                           + self._wait("dist"), (d - 30) / 60)
+        elif res.away:
+            out["dist"] = ("off", "Sin datos", "–", "No te vemos.", None)
+        if lt is not None:
+            ok = lt >= s.min_light
+            word = "Poca luz" if not ok else "Luz justa" if lt < s.min_light + 20 else "Buena luz"
+            out["light"] = ("ok" if ok else "warn", "Bien" if ok else "Corrige", word,
+                            f"Nivel {lt} de 100." + self._wait("light"), lt / 100)
+        if ps is not None:
+            ok = ps >= s.pos_min
+            out["post"] = ("ok" if ok else "warn", "Bien" if ok else "Corrige", "Espalda recta" if ok else "Te encorvas",
+                           ("Cabeza y hombros en su sitio." if ok else "Endereza la espalda y sube la cabeza.")
+                           + self._wait("post"), ps / 100)
+        if res.head:
+            key, bad, text, hint = res.head
+            out["head"] = ("warn" if bad else "ok", "Corrige" if bad else "Bien" if key == "front" else "Atención",
+                           text, hint + self._wait("head"), None)
+        elif s.source == "esp":
+            out["head"] = ("off", "Sin datos", "–", "Los sensores no pueden ver tu cabeza.", None)
+        f = r.fatigue
+        if f is not None and f.calib_left:
+            out["fatigue"] = ("off", "Aprendiendo", "Calibrando", f"Mira a la pantalla con normalidad {f.calib_left} s.",
+                              None)
+        elif p["fatigueScore"] is not None:
+            sc = p["fatigueScore"]
+            sl = p["eyesClosedSec"] >= s.sleep_s
+            state = "bad" if sl or sc >= s.fat_max else "warn" if sc >= 30 else "ok"
+            pill = "¡Alerta!" if sl else "Corrige" if sc >= s.fat_max else "Atención" if sc >= 30 else "Bien"
+            word = "¡Despierta!" if sl else {"Atento": "Despierto"}.get(fatigue_level(sc), fatigue_level(sc))
+            out["fatigue"] = (state, pill, word, ("Por " + " y ".join(res.why) + ".") if res.why
+                              else "Sin señales de cansancio.", 1 - sc / 100)
+        elif s.source == "esp":
+            out["fatigue"] = ("off", "Sin datos", "–", "Los sensores no pueden ver tus ojos.", None)
+        return out
+
+    def _overall(self, cs) -> tuple[str, str, str, str]:
+        s, ses = self.s, self.session
+        if not ses:
+            return ("idle", "▶", "Listo para empezar", "Pulsa «Empezar sesión» y trabaja con normalidad. Fokus te "
+                                                       "avisará solo cuando algo necesite tu atención.")
+        if ses.paused:
+            return ("idle", "❚❚", "Sesión en pausa", "No medimos ni avisamos. Pulsa «Seguir» cuando vuelvas.")
+        if not self.last:
+            return ("idle", "▶", "Empezando…", "En un segundo verás cómo vas.")
+        res, r = self.last
+        p = res.payload
+        if res.away:
+            return ("idle", "○", "No estás en tu sitio", "Contamos este rato como pausa. Al volver seguimos donde "
+                                                         "lo dejaste.")
+        if p["eyesClosedSec"] is not None and p["eyesClosedSec"] >= s.sleep_s:
+            return ("bad", "☾", ALERTS["sleep"][1], ALERTS["sleep"][2])
+        if ses.pomo.phase == "break":
+            return ("info", "☕", "Estás en tu descanso", "Aléjate de la pantalla y mueve el cuerpo. Te avisamos "
+                                                         "cuando toque volver.")
+        bad = [k for k in ("fatigue", "post", "head", "dist", "light") if cs[k][0] in ("warn", "bad")]
+        if bad:
+            k = bad[0]
+            st = ses.rules.state.get(k)
+            recent = st is not None and st.last is not None and time.monotonic() - st.last < 60
+            tone = "bad" if cs[k][0] == "bad" or recent else "warn"
+            title, desc = ALERTS[k][1], ALERTS[k][2]
+            if k == "head" and res.head and res.head[0] == "tilt":
+                title, desc = "Tienes la cabeza ladeada", "Endereza el cuello y mira la pantalla de frente."
+            others = [ALERTS[x][0].lower() for x in bad[1:]]
+            if others:
+                desc += " También revisa: " + " y ".join(others) + "."
+            return (tone, "!", title, desc)
+        calib = r.fatigue is not None and r.fatigue.calib_left
+        return ("ok", "✓", "Todo en orden", "Buena distancia, buena luz, buena postura y la cabeza de frente. "
+                                            "Sigue así." + (f" Estamos aprendiendo cómo son tus ojos "
+                                                            f"({r.fatigue.calib_left} s)." if calib else ""))
+
+    def _render_now(self) -> None:
+        ses = self.session
+        cs = self._checks()
+        tone, glyph, title, desc = self._overall(cs)
+        meta = []
+        if ses:
+            meta.append(f"Sesión de {dur(ses.sec)}")
+            meta.append(f"En tu sitio el {round(ses.present_s / max(1, ses.sec) * 100)} % del tiempo")
+            meta.append("● Cámara activa · nada sale de tu equipo" if self.s.source == "cam"
+                        else SOURCE_TITLES[self.s.source])
+            if self.dnd_until > time.monotonic():
+                meta.append("Avisos silenciados")
+        self.hero.set(tone, glyph, title, desc, "     ".join(meta))
+        for k, tile in self.tiles.items():
+            state, pill, value, hint, bar = cs[k]
+            tile.set(state, pill, value, hint, bar)
+        p = self.last[0].payload if (ses and self.last) else None
+        if p and p["headYawDeg"] is not None:
+            color = {"ok": TEAL, "warn": AMBER}.get(cs["head"][0], AMBER)
+            self.tiles["head"].compass.set(p["headYawDeg"], p["headPitchDeg"], p["headRollDeg"], color,
+                                           self.s.head_max)
+        else:
+            self.tiles["head"].compass.set(None, None, None, MUTE, self.s.head_max)
+        self._render_angles(p)
+        on = ses is not None
+        self.toggle_btn.setText("Terminar sesión" if on else "Empezar sesión")
+        self.toggle_btn.setObjectName("" if on else "primary")
+        self.toggle_btn.style().unpolish(self.toggle_btn)
+        self.toggle_btn.style().polish(self.toggle_btn)
+        self.pause_btn.setVisible(on)
+        self.pause_btn.setText("Seguir" if on and ses.paused else "Pausar")
+        self._render_pomo()
+        if self.cam and self.cam.has_model and self.last:
+            res, r = self.last
+            f, pl = r.fatigue, res.payload
             if not r.present:
-                txt = "Sin cara en imagen: cuenta como ausencia."
-            elif f and f.calib_left:
-                txt = f"Aprendiendo cómo son tus ojos abiertos: mira a la pantalla con normalidad {f.calib_left} s."
-            elif p["perclos"] is not None:
-                txt = (("Ojos cerrados %.1f s" % p["eyesClosedSec"]) if p["eyesClosedSec"] else "Ojos abiertos")
-                txt += (f" · {p['blinkRate']} parp./min de {p['blinkMs']} ms · PERCLOS {p['perclos']} %"
-                        f" · {p['yawns5m']} bostezos · {p['nods5m']} cabezadas")
+                txt = "No vemos tu cara: cuenta como ausencia."
+            elif pl["perclos"] is not None:
+                txt = (f"Ojos: {pl['blinkRate']} parpadeos/min de {pl['blinkMs']} ms · párpados cerrados "
+                       f"{pl['perclos']} % del último minuto · {pl['yawns5m']} bostezos · {pl['nods5m']} cabezadas")
                 if f and f.valid < 0.6:
-                    txt += " · mirando fuera de la pantalla, se descartan esos fotogramas"
+                    txt += " · miras fuera de la pantalla: esos momentos no cuentan"
             else:
                 txt = ""
             self.cam_info.setText(txt)
 
-    def _watch(self, key: str, now: float) -> str:
-        w = self.session.rules.watching(key, now)
-        if w is None:
-            return ""
-        return f" · {min(self.s.persist_s, round(w))}/{self.s.persist_s} s"
+    def _render_angles(self, p) -> None:
+        def box(key: str, value: str) -> None:
+            w = self.angles[key]
+            w.setText(f"<span style='color:{MUTE}; font-size:12px; font-weight:700'>{w.property('name')}</span><br>"
+                      f"<b style='font-size:17px'>{value}</b>")
+        y = p and p["headYawDeg"]
+        if not p or y is None:
+            for k in self.angles:
+                box(k, "–")
+            return
+        pi, ro = p["headPitchDeg"], p["headRollDeg"]
+        box("yaw", f"{abs(y)}° " + ("izq." if y > 0 else "der." if y < 0 else ""))
+        box("pitch", f"{abs(pi)}° " + ("abajo" if pi > 0 else "arriba" if pi < 0 else ""))
+        box("roll", f"{abs(ro)}°")
+        cy, cp = self.last[0].head_cam
+        detail = f" <span style='color:{MUTE}'>(giro {cy:.0f}°" + (f", inclinación {cp:.0f}°" if cp else "") + ")</span>"
+        box("cam", f"{p['headToCameraDeg']}°" + detail)
 
-    def _render_live(self, res, now: float, f) -> None:
-        s, p, ses = self.s, res.payload, self.session
-        d, lt, ps = p["distanceCm"], p["lightEstimate"], p["postureScore"]
-        self.k["dist"].set("–" if d is None else f"{round(d)} cm",
-                           ("Sin cara detectada" if d is None else f"Umbral {s.min_dist:g} cm") + self._watch("dist", now),
-                           d is not None and d < s.min_dist)
-        self.k["light"].set("–" if lt is None else str(lt), f"Índice 0–100 · mín. {s.min_light:g}" + self._watch("light", now),
-                            lt is not None and lt < s.min_light)
-        self.k["post"].set("–" if ps is None else ("Correcta" if ps >= s.pos_min else "Revisar"),
-                           ("Sin datos" if ps is None else f"Puntuación {ps}") + self._watch("post", now),
-                           ps is not None and ps < s.pos_min)
-        self.k["pomo"].set(mmss(ses.pomo.left), ("Trabajo" if ses.pomo.phase == "work" else "Descanso")
-                           + f" · sesión {dur(ses.sec)}")
-        if res.away:
-            sub = f"Fuera del escritorio desde hace {dur(now - ses.away_since)}"
+    def _render_pomo(self) -> None:
+        s, ses = self.s, self.session
+        if ses:
+            tot = ses.pomo.work_s if ses.pomo.phase == "work" else ses.pomo.break_s
+            left, brk = ses.pomo.left, ses.pomo.phase == "break"
         else:
-            sub = f"Presente · {round(ses.present_s / max(1, ses.sec) * 100)} % de la sesión"
-            if ses.away_s:
-                sub += f" · fuera {dur(ses.away_s)}"
-        self.k["pres"].set(clock(ses.present_s), sub, res.away)
-
-        value, sub, bad, score = "–", "Sin datos de ojos", False, 0.0
-        if f is not None and f.calib_left:
-            value, sub = "Calibrando", f"Mira a la pantalla con normalidad · {f.calib_left} s"
-        elif p["fatigueScore"] is not None:
-            score = p["fatigueScore"]
-            sleeping = p["eyesClosedSec"] >= s.sleep_s
-            value = "¡Despierta!" if sleeping else fatigue_level(score)
-            bad = sleeping or score >= s.fat_max
-            sub = f"Puntuación {score} de 100 · " + (", ".join(res.why) if res.why else "sin señales")
-        elif s.source == "esp":
-            sub = "Los sensores del ESP32 no ven los ojos"
-        self.k["fat"].set(value, sub, bad)
-        self.k["fat"].set_meter(score, RED if score >= s.fat_max else ORANGE if score >= 30 else TEAL)
+            tot = left = s.pomo_min * 60
+            brk = False
+        self.ring.set(left / max(1, tot), mmss(left), "Descanso" if brk else "Concentración", VIOLET if brk else TEAL)
+        at = datetime.now() + timedelta(seconds=left)
+        if not ses:
+            self.pomo_next.setText(f"Cuando empieces, te diremos cuándo toca descansar ({s.pomo_min} min de "
+                                   f"concentración y {s.break_min} de descanso).")
+        else:
+            self.pomo_next.setText(f"Vuelta a la concentración a las {at:%H:%M}." if brk
+                                   else f"Próximo descanso a las {at:%H:%M}.")
+        self.skip_btn.setEnabled(bool(ses))
+        self.skip_btn.setText("Volver ya" if brk else "Descansar ahora")
 
     def _notify(self, k: str) -> None:
         _, msg, rec, color = ALERTS[k]
@@ -693,69 +1028,118 @@ class MainWindow(QMainWindow):
                 QTimer.singleShot(i * 400, QApplication.beep)
 
     def _render_alerts(self) -> None:
-        items = self.session.alerts[:6] if self.session else []
-        if not items:
-            self.alerts_lbl.setText(f"<span style='color:{MUTE}'>Sin alertas en esta sesión.</span>")
-            return
-        rows = []
-        for k, at in items:
-            _, msg, rec, color = ALERTS[k]
-            rows.append(f"<tr><td style='padding:8px 10px;border-left:4px solid {color};background:#f4f7fa'>"
-                        f"<b>{msg}</b> <span style='color:{MUTE}'>{at:%H:%M}</span><br>{rec}</td></tr>")
-        self.alerts_lbl.setText("<table width='100%' cellspacing='0' style='margin:0'>"
-                                + "<tr><td style='height:6px'></td></tr>".join(rows) + "</table>")
+        now = time.monotonic()
+        items = []
+        if self.session:
+            for i, a in enumerate(self.session.alerts):
+                k, at = a[0], a[1]
+                if len(a) > 2 and a[2]:
+                    continue
+                mute = None
+                if k not in ("sleep", "brk"):
+                    until = self.session.rules.muted.get(k, 0)
+                    mute = ("Silenciado " + f"{round((until - now) / 60)} min") if until > now else "Silenciar 15 min"
+                items.append((i, k, ALERTS[k][1], ALERTS[k][2], f"{at:%H:%M}", mute))
+                if len(items) == 5:
+                    break
+        self.alert_list.set_items(items, "Nada que atender. Te avisaremos si algo cambia." if self.session
+                                  else "Aquí verás los avisos de la sesión.")
+        self.dnd_btn.setText("Reactivar avisos" if self.dnd_until > now else "No molestar 30 min")
 
-    # ---------- estadísticas ----------
+    # ======================================================== Mi semana
     def _refresh_stats(self) -> None:
         today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
         start = today - timedelta(days=6)
         rows = self.store.sessions_since(start)
         tot = sum(r["duration_s"] for r in rows)
         n_alerts = sum(sum(r["counts"].values()) for r in rows)
+
+        def wavg(key: str) -> float | None:
+            v = [r for r in rows if r.get(key) is not None and r["duration_s"]]
+            w = sum(r["duration_s"] for r in v)
+            return sum(r[key] * r["duration_s"] for r in v) / w if w else None
+
         with_pres = [r for r in rows if r["present_s"] is not None]
         pres_tot = sum(r["duration_s"] for r in with_pres)
-        sub = f"{len(rows)} {'sesión' if len(rows) == 1 else 'sesiones'}"
-        if pres_tot:
-            sub += f" · en el escritorio {round(sum(r['present_s'] for r in with_pres) / pres_tot * 100)} %"
-        self.st["time"].set(dur(tot) if tot else "0 min", sub)
-        per_h = f"{n_alerts / (tot / 3600):.1f} por hora".replace(".", ",") if tot else "–"
-        self.st["alerts"].set(str(n_alerts), per_h)
-        fav_rows = [r for r in rows if r["fav"] is not None and r["duration_s"]]
-        fav_tot = sum(r["duration_s"] for r in fav_rows)
-        fav = round(sum(r["fav"] * r["duration_s"] for r in fav_rows) / fav_tot) if fav_tot else None
-        self.st["pos"].set("–" if fav is None else f"{fav} %", "Lecturas sobre el umbral")
-
+        pres = round(sum(r["present_s"] for r in with_pres) / pres_tot * 100) if pres_tot else None
         days = []
         for i in range(7):
             d0 = start + timedelta(days=i)
-            counts = {k: 0 for k in ALERTS}
-            for r in rows:
-                if d0 <= r["start"] < d0 + timedelta(days=1):
-                    for k, n in r["counts"].items():
-                        counts[k] = counts.get(k, 0) + n
-            days.append((WEEKDAYS[d0.weekday()], counts))
-        self.bars.update_data(days, {k: v[3] for k, v in ALERTS.items()})
-
-        by = sorted(((k, sum(r["counts"].get(k, 0) for r in rows)) for k in ALERTS), key=lambda x: -x[1])
-        by = [x for x in by if x[1]][:3]
+            day_rows = [r for r in rows if d0 <= r["start"] < d0 + timedelta(days=1)]
+            counts = {k: sum(r["counts"].get(k, 0) for r in day_rows) for k in ALERTS}
+            name = "hoy" if i == 6 else WEEKDAYS[d0.weekday()]
+            days.append((d0, name, counts, sum(r["duration_s"] for r in day_rows)))
+        by = sorted(((k, sum(r["counts"].get(k, 0) for r in rows)) for k in ALERTS if k != "brk"),
+                    key=lambda x: -x[1])
+        worst = by[0] if by and by[0][1] else None
+        wday = max(days, key=lambda d: sum(d[2].values()))
         if not rows:
-            self.recs.setText("Aún no hay sesiones. Inicia una desde el panel.")
-        elif not by:
-            self.recs.setText("Sin alertas esta semana. Mantén los hábitos.")
+            self.in_t.setText("Aún no hay sesiones esta semana")
+            self.in_d.setText("Empieza una sesión desde «Ahora»: se guarda sola cada 10 segundos y aquí verás tu "
+                              "resumen.")
         else:
-            self.recs.setText("<br><br>".join(f"<b>{ALERTS[k][0]} · {n} alertas</b><br>{ALERTS[k][2]}" for k, n in by))
+            self.in_t.setText(f"Tu punto débil esta semana: {ALERTS[worst[0]][0].lower()} ({worst[1]} "
+                              f"{'aviso' if worst[1] == 1 else 'avisos'})" if worst
+                              else "Semana impecable: ningún aviso de hábitos")
+            txt = f"Has trabajado {dur(tot)}" + (f", el {pres} % en tu sitio" if pres is not None else "") + "."
+            if sum(wday[2].values()):
+                txt += f" El día con más avisos fue el {WEEKDAYS_LONG[wday[0].weekday()]}."
+            self.in_d.setText(txt)
+
+        def kpi(key: str, value: str, sub: str = "") -> None:
+            self.kpis[key][0].setText(value)
+            self.kpis[key][1].setText(sub)
+
+        kpi("time", dur(tot) if tot else "0 min", f"{len(rows)} {'sesión' if len(rows) == 1 else 'sesiones'}")
+        kpi("rate", f"{n_alerts / (tot / 3600):.1f}".replace(".", ",") if tot >= 60 else "–", "Cuanto menos, mejor")
+        fav, dist, front, fat = wavg("fav"), wavg("avg_dist"), wavg("front_pct"), wavg("avg_fat")
+        kpi("pos", "–" if fav is None else f"{round(fav)} %", "Del tiempo medido")
+        kpi("dist", "–" if dist is None else f"{round(dist)} cm",
+            f"Ideal: más de {self.s.min_dist:g} cm" if dist is None or dist < self.s.min_dist
+            else f"Bien: más de {self.s.min_dist:g} cm")
+        kpi("head", "–" if front is None else f"{round(front)} %", "Del tiempo medido")
+        kpi("fat", "–" if fat is None else f"{round(fat)}", "De 0 (despierto) a 100")
+
+        colors = {k: v[3] for k, v in ALERTS.items()}
+        self.bars.update_data([(n, c) for _, n, c, _ in days], colors)
+        self.tbars.update_data([(n, {"t": sec}) for _, n, _, sec in days], {"t": TEAL})
+
+        while self.tips.count():
+            w = self.tips.takeAt(0).widget()
+            if w:
+                w.hide()
+                w.deleteLater()
+        top = [x for x in by if x[1]][:3]
+        tips = [(f"{ALERTS[k][0]} · {n} {'aviso' if n == 1 else 'avisos'}", TIPS[k]) for k, n in top] or \
+               [("Sin nada que corregir", "Mantén tus pausas: son lo que más ayuda a largo plazo.")]
+        for t, d in tips:
+            lb = label(f"<b>{t}</b><br><span style='color:{MUTE}'>{d}</span>", wrap=True)
+            lb.setStyleSheet("background: #eef3f7; border-radius: 10px; padding: 10px 12px;")
+            self.tips.addWidget(lb)
+
+        info, mins = self.store.last_session_minutes()
+        self.line.update_data(mins)
+        if info:
+            st = info["start"]
+            self.last_s.setText(f"{WEEKDAYS_LONG[st.weekday()].capitalize()} {st:%d/%m}, {st:%H:%M} · "
+                                f"{dur(info['duration_s'])}" + (" · en curso" if info["live"] else ""))
+        else:
+            self.last_s.setText("Aquí verás tu última sesión cuando dure al menos 2 minutos.")
 
         self.table.setRowCount(len(rows))
         for i, r in enumerate(rows):
-            start_txt = f"{WEEKDAYS[r['start'].weekday()]} {r['start']:%d/%m %H:%M}" + ("  · ejemplo" if r["sample"] else "")
-            vals = [start_txt, r["source"], dur(r["duration_s"]), str(sum(r["counts"].values())),
-                    "–" if r["fav"] is None else f"{round(r['fav'])} %"]
+            tag = "  · ejemplo" if r["sample"] else "  · en curso" if r["live"] else ""
+            vals = [f"{WEEKDAYS[r['start'].weekday()]} {r['start']:%d/%m %H:%M}{tag}",
+                    SOURCE_SHORT.get(r["source"], r["source"]), dur(r["duration_s"]), str(sum(r["counts"].values())),
+                    "–" if r["fav"] is None else f"{round(r['fav'])} %",
+                    "–" if r["avg_dist"] is None else f"{round(r['avg_dist'])} cm",
+                    "–" if r["front_pct"] is None else f"{round(r['front_pct'])} %"]
             for j, val in enumerate(vals):
                 it = QTableWidgetItem(val)
                 if j >= 2:
                     it.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-                if j == 0 and r["sample"]:
-                    it.setForeground(QColor(ORANGE))
+                if j == 0 and (r["sample"] or r["live"]):
+                    it.setForeground(QColor(AMBER if r["sample"] else TEAL))
                 self.table.setItem(i, j, it)
         has = self.store.has_samples()
         self.clear_btn.setVisible(has)
@@ -765,7 +1149,29 @@ class MainWindow(QMainWindow):
         self.store.delete_samples()
         self._refresh_stats()
 
-    # ---------- ventana ----------
+    def _export(self) -> None:
+        path, _ = QFileDialog.getSaveFileName(self, "Guardar mis datos", "fokus-sesiones.csv", "CSV (*.csv)")
+        if path:
+            n = self.store.export_csv(path)
+            self.toasts.show_toast("Datos guardados", f"{n} sesiones en {path}", TEAL, 5000)
+
+    def _wipe(self) -> None:
+        box = QMessageBox(self)
+        box.setWindowTitle("Borrar historial")
+        box.setText("¿Borrar todo el historial?")
+        box.setInformativeText("Se eliminarán todas las sesiones y avisos guardados en este equipo. "
+                               "No se puede deshacer.")
+        yes = box.addButton("Borrar", QMessageBox.ButtonRole.DestructiveRole)
+        box.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is yes:
+            if self.session:
+                self._end()
+            self.store.delete_all()
+            self._refresh_stats()
+            self.toasts.show_toast("Historial borrado", "Empezamos de cero.", TEAL, 4000)
+
+    # ======================================================== ventana
     def resizeEvent(self, e) -> None:
         super().resizeEvent(e)
         self.toasts.place()

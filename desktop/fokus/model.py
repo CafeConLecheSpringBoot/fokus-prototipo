@@ -6,22 +6,45 @@ from typing import Any
 
 # tipo -> (nombre, mensaje, recomendación, color)
 ALERTS: dict[str, tuple[str, str, str, str]] = {
-    "dist": ("Distancia", "Demasiado cerca de la pantalla", "Aléjate hasta unos 60 cm o más.", "#0f9a91"),
-    "light": ("Iluminación", "Luz insuficiente", "Enciende una luz o acércate a una ventana.", "#e0912a"),
-    "post": ("Postura", "Postura mantenida incorrecta", "Endereza la espalda y sube la cabeza.", "#d14f4f"),
-    "brk": ("Descanso", "Toca descanso", "Levántate y estira unos minutos.", "#2a4a68"),
+    "dist": ("Distancia", "Estás muy cerca de la pantalla",
+             "Échate un poco hacia atrás: lo ideal es más de 60 cm.", "#0c8f86"),
+    "light": ("Luz", "Hay poca luz", "Enciende una lámpara o abre la persiana para no forzar la vista.", "#b86e0b"),
+    "post": ("Postura", "Te estás encorvando", "Apoya la espalda, baja los hombros y sube la cabeza.", "#c43d3d"),
+    "head": ("Cabeza", "Tienes la cabeza girada",
+             "Pon la pantalla justo delante de ti para no forzar el cuello.", "#2a4a68"),
+    "brk": ("Descanso", "Hora de descansar", "Levántate, estira y mira lejos unos minutos.", "#9aa9b8"),
     "sleep": ("Sueño", "¿Te estás durmiendo?",
-              "Llevas los ojos cerrados varios segundos. Levántate, bebe agua o para un momento.", "#6a4cc0"),
-    "fatigue": ("Cansancio", "Señales de cansancio",
-                "Párpados pesados o bostezos seguidos. Haz una pausa de 5 minutos.", "#7a8c9c"),
+              "Llevas varios segundos con los ojos cerrados. Levántate o bebe agua.", "#6a4cc0"),
+    "fatigue": ("Cansancio", "Se te ve cansado",
+                "Haz una pausa de 5 minutos: camina un poco o mira por la ventana.", "#a07ce0"),
 }
+
+# Sensibilidad de los avisos: espera, repetición, nivel de cansancio y ojos cerrados.
+SENS: dict[str, dict[str, Any]] = {
+    "suave": {"persist_s": 20, "cooldown_s": 120, "fat_max": 70, "sleep_s": 3},
+    "normal": {"persist_s": 10, "cooldown_s": 60, "fat_max": 60, "sleep_s": 2},
+    "estricta": {"persist_s": 5, "cooldown_s": 30, "fat_max": 50, "sleep_s": 1.5},
+}
+SENS_NOTES = {
+    "suave": "Avisa cuando un problema dura 20 s y repite como mucho cada 2 minutos.",
+    "normal": "Avisa cuando un problema dura 10 s y repite como mucho cada minuto. Recomendado.",
+    "estricta": "Avisa a los 5 s y repite cada 30 s. Útil para corregir un hábito concreto.",
+    "custom": "Has cambiado valores en Opciones avanzadas.",
+}
+POMOS = [(25, 5), (50, 10), (90, 15)]
 
 SOURCE_MODES = {"cam": "WEBCAM", "sim": "SIMULATED", "esp": "ESP32"}
 SOURCE_TITLES = {
-    "cam": "Webcam · procesamiento local",
-    "sim": "Simulación",
-    "esp": "ESP32 + sensores (simulado)",
+    "cam": "Con mi cámara",
+    "sim": "Modo demostración",
+    "esp": "Sensores ESP32",
 }
+SOURCE_HELP = {
+    "cam": "Recomendado. Mide distancia, luz, postura, cabeza y cansancio con la webcam.",
+    "sim": "Sin cámara. Simulas situaciones para ver cómo funciona.",
+    "esp": "Distancia, luz y postura con sensores (aquí, simulados). No ve la cabeza ni los ojos.",
+}
+SOURCE_SHORT = {"WEBCAM": "Cámara", "SIMULATED": "Demostración", "ESP32": "Sensores"}
 
 
 @dataclass
@@ -36,6 +59,9 @@ class Settings:
     sleep_s: float = 2
     fat_max: float = 60
     away_s: int = 30
+    head_max: float = 25
+    sens: str = "normal"
+    welcomed: bool = False
     alerts: bool = True
     sound: bool = True
     source: str = "sim"
@@ -72,3 +98,6 @@ class Reading:
     present: bool
     fatigue: FatigueReading | None
     flags: dict[str, Any] = field(default_factory=dict)
+    # orientación de la cabeza en grados: yaw/pitch/roll respecto a tu posición de referencia
+    # (+ = hacia tu izquierda / hacia abajo / ladeada a tu izquierda) y cam_yaw/cam_pitch respecto a la cámara
+    head: dict[str, float] | None = None

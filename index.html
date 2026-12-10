@@ -3,283 +3,459 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fokus prototipo</title>
-<meta name="claude:search" content="Prototipo funcional de Fokus, una app local de ergonomía y productividad. Mide distancia a la pantalla, luz, postura, presencia en el escritorio y señales de sueño o cansancio con la webcam o con datos simulados, avisa con un motor de reglas y lleva un Pomodoro. Tiene panel en vivo, configuración con calibración y estadísticas de sesiones, con barra lateral azul marino y acentos turquesa y naranja.">
+<title>Fokus</title>
+<meta name="claude:search" content="Fokus es una app local de ergonomía y productividad: con la webcam o en modo demostración te dice de un vistazo si estás a buena distancia, con buena luz, bien sentado, con la cabeza de frente y despierto, y te avisa con consejos claros. Incluye asistente de configuración y calibración, Pomodoro con anillo de progreso, avisos que se pueden silenciar y un resumen semanal guardado en el navegador. Diseño limpio con barra lateral azul marino y acentos turquesa.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE work: herramienta de escritorio sobria, como un producto ya publicado
-   IDEA el panel de Fokus de los mockups de la defensa, pero funcionando
-   PICTURE la gráfica de distancia en vivo con el umbral y la zona de riesgo
-   COLOUR fondo gris azulado de la marca, barra azul marino, turquesa, naranja y rojo de alerta
-   TYPE Public Sans en todo, pesos contrastados
-   LAYOUT barra lateral + contenido; en móvil la barra pasa arriba y todo se apila */
-:root{color-scheme:light dark;--bg:light-dark(#f2f6f9,#0b1724);--card:light-dark(#fff,#12263a);--ink:light-dark(#10263b,#e6eef5);--mute:light-dark(#5d7080,#97abbc);--line:light-dark(#dde6ed,#23394e);--side:light-dark(#0f2c45,#071321);--teal:light-dark(#0f9a91,#2cc2b6);--tealbg:light-dark(#e1f5f2,#123a3a);--orange:light-dark(#e0912a,#f2ab4e);--orbg:light-dark(#fff2e0,#3a2c17);--red:light-dark(#d14f4f,#ef7474);--redbg:light-dark(#fde9e9,#3d1f24);--navy:light-dark(#2a4a68,#8fb2d4);--violet:light-dark(#6a4cc0,#a58cf0);--vibg:light-dark(#eee9fb,#2a2347);--slate:light-dark(#7a8c9c,#a3b5c5)}
-:root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark}
+/* VOICE work: herramienta tranquila que responde «¿estoy bien?» de un vistazo y explica qué hacer
+   IDEA un semáforo personal: una frase de estado arriba y cinco comprobaciones con palabras, no cifras
+   PICTURE la tarjeta de estado con su icono grande, el anillo del Pomodoro y la brújula de la cabeza
+   COLOUR fondo claro azulado de la marca, barra azul marino, turquesa = bien, ámbar = atención, rojo = corrige
+   TYPE Public Sans, pesos contrastados
+   LAYOUT barra lateral + contenido; en móvil la navegación pasa abajo y todo va en una columna */
+:root{color-scheme:light dark;--bg:light-dark(#f3f6f9,#0b1724);--card:light-dark(#fff,#13273b);--ink:light-dark(#10263b,#e7eef5);--mute:light-dark(#566b7c,#9db1c2);--line:light-dark(#dde6ed,#24394e);--side:light-dark(#0f2c45,#071321);--teal:light-dark(#0c8f86,#35c6ba);--tealbg:light-dark(#e2f5f2,#123a3a);--amber:light-dark(#b86e0b,#f2ab4e);--ambg:light-dark(#fff3e1,#3a2c17);--red:light-dark(#c43d3d,#f07a7a);--redbg:light-dark(#fdeaea,#3d1f24);--violet:light-dark(#6a4cc0,#a58cf0);--vibg:light-dark(#efeafc,#2a2347);--navy:light-dark(#2a4a68,#8fb2d4);--soft:light-dark(#eef3f7,#0f2032)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
-.app{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:100%}
-nav{background:var(--side);color:#dfe9f2;padding:22px 14px;display:flex;flex-direction:column;gap:6px}
-.logo{font-weight:800;font-size:24px;color:#fff;letter-spacing:-.02em;margin:0 8px}
-.logo b{color:#2cc2b6}
-.sub{font-size:12px;color:#8fa9bf;margin:0 8px 18px}
-nav a{color:#c9d8e5;text-decoration:none;padding:10px 12px;border-radius:8px;font-weight:600;font-size:14px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100%}
+nav{background:var(--side);color:#dfe9f2;padding:24px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
+.logo{font-weight:800;font-size:26px;color:#fff;letter-spacing:-.02em;margin:0 10px 22px}
+.logo b{color:#35c6ba}
+nav a{display:flex;align-items:center;gap:10px;color:#c9d8e5;text-decoration:none;padding:11px 12px;border-radius:10px;font-weight:600;font-size:15px}
+nav a svg{width:20px;height:20px;flex:none}
 nav a:hover{background:#ffffff14}
 nav a.on{background:#1f4a6b;color:#fff}
-.priv{margin-top:auto;font-size:12px;color:#8fa9bf;padding:10px 8px;border-top:1px solid #ffffff1f}
-main{padding:24px max(3vw,16px) 40px;max-width:1240px;width:100%}
-.head{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:18px}
-h1{font-size:30px;line-height:1.1;letter-spacing:-.02em;margin:0;flex:1 1 auto}
-h2{font-size:16px;margin:0 0 10px}
-.chip{font-size:13px;font-weight:600;padding:5px 10px;border-radius:99px;background:var(--tealbg);color:var(--teal);white-space:nowrap}
-.chip.off{background:var(--line);color:var(--mute)}
-.chip.warn{background:var(--orbg);color:var(--orange)}
-button,.btn{font:600 14px "Public Sans",system-ui,sans-serif;min-height:40px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-button.pri{background:var(--teal);border-color:var(--teal);color:#fff}
-button.dan{color:var(--red)}
-button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
-button:disabled{opacity:.5;cursor:default}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
-.kpi{border-left:4px solid var(--teal)}
-.kpi.o{border-left-color:var(--orange)}
-.kpi.bad{border-left-color:var(--red);background:var(--redbg)}
-.kpi small{display:block;font-size:12px;font-weight:700;color:var(--mute)}
-.kpi .v{font-size:clamp(26px,3vw,34px);font-weight:800;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
-.kpi .s{font-size:13px;color:var(--mute)}
-.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:14px;align-items:start}
-.col{display:grid;gap:14px}
-.fig{position:relative;min-height:300px}
+.priv{margin-top:auto;font-size:13px;color:#9fb6ca;padding:12px 10px;border-top:1px solid #ffffff1f;display:flex;gap:8px}
+.priv svg{flex:none;width:18px;height:18px;margin-top:2px}
+main{padding:28px max(3vw,16px) 48px;max-width:1240px;width:100%}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:18px}
+h1{font-size:32px;line-height:1.1;letter-spacing:-.02em;margin:0;flex:1 1 auto}
+h2{font-size:18px;margin:0 0 4px;letter-spacing:-.01em}
+h3{font-size:16px;margin:0}
+p{margin:0}
+.muted{color:var(--mute);font-size:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:15px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:color-mix(in srgb,var(--ink) 30%,var(--line))}
+.btn.pri{background:var(--teal);border-color:var(--teal);color:#fff}
+.btn.pri:hover{filter:brightness(1.06)}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--teal);padding:0 10px}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn.dan{color:var(--red)}
+.btn[disabled]{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.banner{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;background:var(--tealbg);border:1px solid color-mix(in srgb,var(--teal) 35%,transparent);border-radius:14px;padding:14px 18px;margin-bottom:16px}
+.banner p{flex:1 1 280px}
+.banner.warn{background:var(--ambg);border-color:color-mix(in srgb,var(--amber) 35%,transparent)}
+/* tarjeta de estado */
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center;border-left:8px solid var(--tone,var(--line));padding:24px}
+.hero .ico{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;background:var(--tonebg,var(--soft));color:var(--tone,var(--mute))}
+.hero .ico svg{width:38px;height:38px}
+.hero h2{font-size:clamp(24px,3vw,30px);line-height:1.15;margin-bottom:6px}
+.hero p.d{font-size:17px;max-width:62ch}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:14px;color:var(--mute)}
+.meta span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.meta svg{width:16px;height:16px}
+.meta i{width:8px;height:8px;border-radius:50%;background:var(--teal);display:inline-block}
+.t-ok{--tone:var(--teal);--tonebg:var(--tealbg)}
+.t-warn{--tone:var(--amber);--tonebg:var(--ambg)}
+.t-bad{--tone:var(--red);--tonebg:var(--redbg)}
+.t-info{--tone:var(--violet);--tonebg:var(--vibg)}
+.t-idle{--tone:var(--navy);--tonebg:var(--soft)}
+/* comprobaciones */
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:16px 0}
+@media(max-width:1239px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.tiles{grid-template-columns:minmax(0,1fr)}}
+.tile{display:flex;flex-direction:column;gap:6px;padding:16px 18px}
+.tile .top{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
+.tile .top svg{width:20px;height:20px;color:var(--mute)}
+.pill{margin-left:auto;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--soft);color:var(--mute);white-space:nowrap}
+.pill.ok{background:var(--tealbg);color:var(--teal)}
+.pill.warn{background:var(--ambg);color:var(--amber)}
+.pill.bad{background:var(--redbg);color:var(--red)}
+.tile .vrow{display:flex;align-items:center;gap:10px}
+.tile .v{font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.15;flex:1}
+.tile .h{font-size:14px;color:var(--mute);min-height:2.6em}
+.compass{width:52px;height:52px;flex:none}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:3px;background:var(--teal);transition:width .5s}
+.tile details{font-size:13px;color:var(--mute);margin-top:2px}
+.tile summary{cursor:pointer;color:var(--teal);font-weight:600;list-style:none;min-height:24px}
+.tile summary::-webkit-details-marker{display:none}
+.tile details p{margin-top:6px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:14px;align-items:start}
+/* pomodoro */
+.pomo{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center}
+.ring{position:relative;width:148px;height:148px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .c{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring b{font-size:32px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.ring small{font-size:13px;color:var(--mute);font-weight:600}
+/* avisos */
+.cardhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
+.cardhead h2{flex:1 1 auto;margin:0}
+.al{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.al li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:12px 14px;border-radius:12px;background:var(--soft);border-left:4px solid var(--c,var(--line))}
+.al .dot{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--c);grid-row:span 2}
+.al .dot svg{width:18px;height:18px}
+.al b{display:flex;justify-content:space-between;gap:8px}
+.al time{font-weight:500;color:var(--mute);font-size:13px;white-space:nowrap}
+.al p{font-size:14px;color:var(--mute)}
+.al .acts{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.empty{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:15px;padding:8px 2px}
+.empty svg{width:22px;height:22px;color:var(--teal);flex:none}
+/* demo y cámara */
+.demo{margin-top:16px;border-style:dashed}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chip{min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--vibg);border-color:var(--violet);color:var(--violet)}
+.sl{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.2em;align-items:center;gap:10px;margin:4px 0}
+.sl output{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--teal);height:30px}
+.vid{position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3;max-width:420px}
+.vid video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block}
+.vid .tag{position:absolute;left:10px;top:10px;display:flex;align-items:center;gap:6px;font-size:13px;background:#000b;color:#fff;padding:4px 10px;border-radius:99px}
+.vid .tag i{width:8px;height:8px;border-radius:50%;background:#ef4444}
+.camgrid{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:18px;align-items:start}
+.angles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.angles div{background:var(--soft);border-radius:10px;padding:8px 10px}
+.angles small{display:block;font-size:12px;color:var(--mute);font-weight:700}
+.angles b{font-size:18px;font-variant-numeric:tabular-nums}
+details.tech{margin-top:16px}
+details.tech>summary{cursor:pointer;font-weight:700;font-size:16px;list-style:none;display:flex;align-items:center;gap:8px;min-height:44px}
+details.tech>summary::before{content:"▸";color:var(--mute);transition:transform .2s}
+details.tech[open]>summary::before{transform:rotate(90deg)}
+.fig{position:relative;min-height:240px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
 svg text{font:12px "Public Sans",sans-serif;fill:var(--mute)}
-.vid{position:relative;border-radius:10px;overflow:hidden;background:#000;aspect-ratio:4/3}
-.vid video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-.vid span{position:absolute;left:8px;bottom:8px;font-size:12px;background:#000a;color:#fff;padding:3px 8px;border-radius:6px}
-.note{font-size:13px;color:var(--mute);margin:8px 0 0}
-.sl{display:grid;grid-template-columns:7em minmax(0,1fr) 3.5em;align-items:center;gap:8px;margin:6px 0}
-.sl output{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-input[type=range]{width:100%;accent-color:var(--teal);height:28px}
-.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.pre button{min-height:34px;font-size:13px;padding:0 10px}
-.al{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.al li{border-radius:8px;padding:8px 10px;background:var(--orbg);font-size:13px}
-.al li.dist{background:var(--tealbg)}
-.al li.post{background:var(--redbg)}
-.al li.brk{background:var(--line)}
-.pre button[aria-pressed=true]{background:var(--vibg);border-color:var(--violet);color:var(--violet)}
-.al li.sleep{background:var(--vibg)}
-.meter{height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden}
-.meter i{display:block;height:100%;width:0;background:var(--teal);transition:width .6s}
-@media(prefers-reduced-motion:reduce){.meter i{transition:none}}
-.al li.fatigue{background:var(--vibg)}
-#v-panel .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
-@media(max-width:600px){#v-panel .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.al b{display:flex;justify-content:space-between;gap:8px;font-size:14px}
-.al time{font-weight:400;color:var(--mute);white-space:nowrap}
-pre{margin:0;font:12.5px/1.5 ui-monospace,Menlo,monospace;background:var(--bg);border-radius:8px;padding:10px;overflow-x:auto}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:14px}
-.src{display:grid;gap:8px}
-.src label{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
-.src label:has(input:checked){border-color:var(--teal);background:var(--tealbg)}
-.src input{margin-top:4px;accent-color:var(--teal)}
-.src span{font-size:13px;color:var(--mute);display:block}
-.f{display:grid;grid-template-columns:minmax(0,1fr) 7.5em;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
-.f:last-child{border:0}
-.f span{font-size:13px;color:var(--mute);display:block}
-.f input[type=number]{font:16px "Public Sans",sans-serif;width:100%;min-height:40px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);text-align:right}
-.f input[type=checkbox]{width:22px;height:22px;justify-self:end;accent-color:var(--teal)}
-ol{padding-left:20px;margin:6px 0 10px}
-.bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;align-items:end;height:220px;padding-top:10px}
-.bar{display:flex;flex-direction:column-reverse;height:100%;justify-content:flex-start;gap:2px}
-.bar i{display:block;border-radius:3px}
-.bar em{font-style:normal;font-size:12px;text-align:center;color:var(--mute);font-weight:700}
-.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;font-size:12px;color:var(--mute);text-align:center;margin-top:6px}
-.leg{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--mute);margin-top:10px}
-.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+pre{margin:0;font:12.5px/1.5 ui-monospace,Menlo,monospace;background:var(--soft);border-radius:10px;padding:12px;overflow-x:auto;max-height:420px}
+.two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px}
+.half{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
+/* mi semana */
+.insight{padding:24px}
+.insight h2{font-size:clamp(22px,2.6vw,28px);line-height:1.2;margin-bottom:6px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px 0}
+.kpi small{display:block;font-weight:700;color:var(--mute);font-size:13px}
+.kpi b{display:block;font-size:30px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+.kpi span{font-size:14px;color:var(--mute)}
+.bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;align-items:end;height:180px;margin-top:8px}
+.bars .b{display:flex;flex-direction:column-reverse;height:100%;gap:2px}
+.bars .b i{display:block;border-radius:3px}
+.bars .b em{font-style:normal;font-size:13px;text-align:center;color:var(--mute);font-weight:700;white-space:nowrap}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;font-size:13px;color:var(--mute);text-align:center;margin-top:6px}
+.days .today{color:var(--ink);font-weight:700}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-top:12px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.leg i.ln{height:3px;width:14px;vertical-align:middle}
+.tips{display:grid;gap:10px;margin-top:10px}
+.tips div{background:var(--soft);border-radius:12px;padding:12px 14px}
+.tips b{display:block}
+.tips p{font-size:14px;color:var(--mute)}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px}
-th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}
 th{font-size:12px;color:var(--mute)}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.tag{font-size:11px;font-weight:700;color:var(--orange);margin-left:6px}
-.recs{display:grid;gap:8px}
-.recs div{background:var(--bg);border-radius:8px;padding:10px 12px;font-size:14px}
-.recs b{display:block}
-#toasts{position:fixed;right:16px;bottom:16px;display:grid;gap:8px;z-index:9;max-width:min(360px,calc(100vw - 32px))}
-.toast{background:var(--side);color:#fff;border-left:5px solid var(--orange);border-radius:10px;padding:12px 14px;box-shadow:0 6px 20px #0003;font-size:14px;animation:in .25s ease-out}
-.toast b{display:block}
+.tag2{font-size:12px;font-weight:700;color:var(--amber);margin-left:6px}
+.tag2.live{color:var(--teal)}
+/* ajustes */
+.sect{margin-bottom:16px}
+.sect>p.muted{margin-bottom:14px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;border:2px solid var(--line);border-radius:14px;padding:14px;background:var(--card);cursor:pointer;width:100%}
+.opt svg{width:26px;height:26px;flex:none;color:var(--teal);margin-top:2px}
+.opt b{display:block;font-size:15px}
+.opt span{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+.opt[aria-checked=true]{border-color:var(--teal);background:var(--tealbg)}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--soft);border-radius:12px;padding:4px;gap:4px}
+.seg button{min-height:40px;padding:0 16px;border:0;border-radius:9px;background:transparent;font-weight:600;cursor:pointer}
+.seg button[aria-checked=true]{background:var(--card);box-shadow:0 1px 3px #0002;color:var(--teal)}
+.segnote{margin-top:8px;font-size:14px;color:var(--mute)}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.sw input{width:22px;height:22px;accent-color:var(--teal);flex:none}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 8em;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.f span{display:block;font-size:13px;color:var(--mute)}
+.f input{width:100%;min-height:42px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);text-align:right;font-size:16px}
+/* asistente y diálogos */
+.ov{position:fixed;inset:0;background:#06121fb3;display:grid;place-items:center;padding:16px;z-index:20}
+.dlg{background:var(--card);border-radius:20px;width:min(640px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:28px;box-shadow:0 20px 60px #0006}
+.steps{display:flex;gap:6px;margin-bottom:18px}
+.steps i{height:5px;flex:1;border-radius:3px;background:var(--line)}
+.steps i.on{background:var(--teal)}
+.dlg h2{font-size:26px;line-height:1.15;margin-bottom:8px}
+.dlg .lead{font-size:17px;color:var(--mute);margin-bottom:18px}
+.feat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.feat div{display:flex;gap:10px;align-items:flex-start;background:var(--soft);border-radius:12px;padding:12px}
+.feat svg{width:22px;height:22px;flex:none;color:var(--teal)}
+.feat b{display:block;font-size:15px}
+.feat span{font-size:13px;color:var(--mute)}
+.note{display:flex;gap:10px;background:var(--tealbg);border-radius:12px;padding:12px 14px;font-size:14px}
+.note svg{width:20px;height:20px;flex:none;color:var(--teal)}
+.acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:22px}
+.checks{list-style:none;padding:0;margin:14px 0;display:grid;gap:8px}
+.checks li{display:flex;align-items:center;gap:10px;font-size:15px}
+.checks li i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--mute);font-style:normal;font-size:13px;font-weight:800;flex:none}
+.checks li.ok i{background:var(--teal);color:#fff}
+.count{font-size:64px;font-weight:800;text-align:center;color:var(--teal)}
+.distin{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px}
+.distin input{width:6em;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:18px;text-align:right}
+#toasts{position:fixed;right:16px;bottom:16px;display:grid;gap:8px;z-index:30;max-width:min(380px,calc(100vw - 32px))}
+.toast{background:var(--side);color:#fff;border-left:6px solid var(--c,var(--amber));border-radius:12px;padding:14px 16px;box-shadow:0 8px 24px #0004;font-size:15px;animation:in .25s ease-out}
+.toast b{display:block;font-size:16px}
 @keyframes in{from{transform:translateY(12px);opacity:0}}
-@media(prefers-reduced-motion:reduce){.toast{animation:none}}
+@media(prefers-reduced-motion:reduce){.toast{animation:none}.bar i{transition:none}}
 [hidden]{display:none!important}
-@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}nav{flex-direction:row;flex-wrap:wrap;align-items:center;padding:12px 16px}.sub,.priv{display:none}.logo{margin-right:auto}}
-@media(max-width:600px){h1{font-size:24px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);font-size:12px}}
+@media(max-width:1000px){.row,.two,.camgrid,.half{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}nav{position:fixed;bottom:0;top:auto;left:0;right:0;height:auto;flex-direction:row;justify-content:space-around;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));z-index:10}.logo,.priv{display:none}nav a{flex-direction:column;gap:2px;font-size:12px;padding:6px 10px}main{padding-bottom:96px}#toasts{bottom:84px}}
+@media(max-width:600px){h1{font-size:26px}.hero{grid-template-columns:minmax(0,1fr)}.hero .ico{width:56px;height:56px}.kpis,.feat{grid-template-columns:minmax(0,1fr)}.pomo{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}.dlg{padding:20px}.sl{grid-template-columns:6em minmax(0,1fr) 4em}}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-dist" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="4" width="9" height="12" rx="1.5"/><path d="M17.5 16v3M15 19h5"/><circle cx="5" cy="7" r="2.5"/><path d="M5 10v6M2 21l3-5 3 5"/><path d="M9 12h2"/></symbol>
+  <symbol id="i-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-post" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2.5"/><path d="M12 7.5v8M8 11h8M9 22l3-6.5 3 6.5"/></symbol>
+  <symbol id="i-head" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20v-3.5A7 7 0 1 1 18 11l1.5 3H18v2a2 2 0 0 1-2 2h-1v2"/><path d="M3 6.5a4 4 0 0 1 2-2.5"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5M12 18v.5"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M10 9v6M14 9v6"/></symbol>
+  <symbol id="i-away" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/><path d="M9.5 9.5l5 3M14.5 9.5l-5 3" opacity=".6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M10 8.5l6 3.5-6 3.5z"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-week" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7 15h10"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+</svg>
 <div class="app">
-<nav>
+<nav aria-label="Secciones">
   <div class="logo">fokus<b>.</b></div>
-  <div class="sub">DeskFocus · prototipo</div>
-  <a href="#panel" data-v="panel">Panel principal</a>
-  <a href="#ajustes" data-v="ajustes">Configuración</a>
-  <a href="#estadisticas" data-v="estadisticas">Estadísticas</a>
-  <div class="priv">El vídeo se procesa en el navegador. Solo se generan medidas numéricas.</div>
+  <a href="#ahora" data-v="ahora"><svg><use href="#i-home"/></svg>Ahora</a>
+  <a href="#semana" data-v="semana"><svg><use href="#i-week"/></svg>Mi semana</a>
+  <a href="#ajustes" data-v="ajustes"><svg><use href="#i-gear"/></svg>Ajustes</a>
+  <div class="priv"><svg><use href="#i-lock"/></svg><span>La cámara se analiza en tu equipo. No se graba ni se envía nada.</span></div>
 </nav>
 <main>
-<section id="v-panel">
-  <div class="head">
-    <h1>Panel principal</h1>
-    <span class="chip off" id="state">Sin sesión</span>
-    <button id="pause" hidden>Pausar</button>
-    <button id="toggle" class="pri">Iniciar sesión de trabajo</button>
+<section id="v-ahora">
+  <div class="banner" id="welcome" hidden>
+    <p><b>¿Primera vez?</b> Configura Fokus en un minuto: elige cómo medir y deja que aprenda cómo te sientas.</p>
+    <button class="btn pri sm" id="w-open">Configurar</button><button class="btn ghost sm" id="w-skip">Ahora no</button>
   </div>
+  <div class="head"><h1>Ahora</h1><button class="btn" id="pause" hidden>Pausar</button><button class="btn pri" id="toggle">Empezar sesión</button></div>
+
+  <div class="card hero t-idle" id="hero" aria-live="polite">
+    <div class="ico" id="hero-ico"><svg><use href="#i-play"/></svg></div>
+    <div><h2 id="hero-t">Listo para empezar</h2><p class="d" id="hero-d">Pulsa «Empezar sesión» y trabaja con normalidad. Fokus te avisará solo cuando algo necesite tu atención.</p>
+      <div class="meta" id="hero-m"></div></div>
+  </div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="row">
+    <div class="card">
+      <div class="cardhead"><h2>Pausas</h2></div>
+      <div class="pomo">
+        <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="var(--line)" stroke-width="9"/><circle id="ring" cx="50" cy="50" r="44" fill="none" stroke="var(--teal)" stroke-width="9" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="0"/></svg>
+          <div class="c"><b id="p-time">25:00</b><small id="p-phase">Concentración</small></div></div>
+        <div><p id="p-next" class="muted">Cuando empieces, te diremos cuándo toca descansar.</p>
+          <div class="acts" style="justify-content:flex-start;margin-top:12px"><button class="btn sm" id="p-skip" disabled>Descansar ahora</button></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="cardhead"><h2>Avisos</h2><button class="btn sm" id="dnd">No molestar 30 min</button></div>
+      <ul class="al" id="alerts"></ul>
+    </div>
+  </div>
+
+  <div class="card demo" id="demo">
+    <div class="cardhead"><h2><svg width="20" height="20" style="vertical-align:-3px;color:var(--violet)"><use href="#i-flask"/></svg> Modo demostración</h2><a class="btn ghost sm" href="#ajustes">Usar mi cámara</a></div>
+    <p class="muted" id="demo-note">Simula situaciones y mira cómo responde Fokus. Los avisos saltan cuando el problema dura unos segundos.</p>
+    <div class="chips" id="chips"></div>
+    <details><summary class="muted" style="cursor:pointer;min-height:32px">Ajuste fino</summary>
+      <div class="sl"><label for="sd">Distancia</label><input type="range" id="sd" min="30" max="100" value="64"><output id="od">64 cm</output></div>
+      <div class="sl"><label for="sl">Luz</label><input type="range" id="sl" min="0" max="100" value="58"><output id="ol">58</output></div>
+      <div class="sl"><label for="sp">Postura</label><input type="range" id="sp" min="0" max="100" value="86"><output id="op">86</output></div>
+      <div class="sl"><label for="sy">Giro cabeza</label><input type="range" id="sy" min="-50" max="50" value="0"><output id="oy">0°</output></div>
+      <div class="sl"><label for="sr">Ladeo cabeza</label><input type="range" id="sr" min="-30" max="30" value="0"><output id="or">0°</output></div>
+    </details>
+  </div>
+
+  <div class="card demo" id="camcard" hidden style="border-style:solid">
+    <div class="cardhead"><h2>Tu cámara</h2><button class="btn sm" id="recal">Volver a calibrar</button></div>
+    <div class="camgrid"><div id="camslot"></div><div><p id="cam-st" class="muted">Cámara apagada.</p>
+      <div class="angles" id="angles" aria-live="off"></div>
+      <p class="muted" style="margin-top:10px">Ángulos de tu cabeza respecto a la cámara. Solo se usan números (distancia, apertura de ojos, giro de la cabeza): la imagen no sale de este navegador.</p></div></div>
+  </div>
+
+  <details class="card tech">
+    <summary>Detalles técnicos</summary>
+    <div class="two" style="margin-top:12px">
+      <div><h3>Distancia en los últimos 3 minutos</h3><div class="fig" id="chart"><svg role="img" aria-label="Distancia a la pantalla en los últimos 3 minutos"></svg></div></div>
+      <div><h3>Lectura enviada al backend</h3><pre id="payload">Empieza una sesión para ver la lectura.</pre>
+        <p class="muted" style="margin-top:8px">El mismo JSON llega con cámara, demostración o sensores ESP32 (RNF-04). En este prototipo, las reglas corren en el navegador.</p></div>
+    </div>
+  </details>
+</section>
+
+<section id="v-semana" hidden>
+  <div class="head"><h1>Mi semana</h1><button class="btn sm" id="export">Descargar mis datos (CSV)</button><button class="btn sm" id="clrs">Quitar datos de ejemplo</button></div>
+  <div class="banner warn" id="nostore" hidden><p><b>Esta vista no puede guardar datos.</b> Verás tus estadísticas mientras la página siga abierta. Para conservarlas, abre Fokus en tu navegador o usa la app de escritorio.</p></div>
+  <div class="card insight"><h2 id="in-t">–</h2><p class="muted" id="in-d"></p></div>
   <div class="kpis">
-    <div class="card kpi" id="k-dist"><small>Distancia</small><div class="v" id="v-dist">–</div><div class="s" id="s-dist">Umbral 60 cm</div></div>
-    <div class="card kpi o" id="k-light"><small>Luz estimada</small><div class="v" id="v-light">–</div><div class="s" id="s-light">Índice 0–100</div></div>
-    <div class="card kpi" id="k-post"><small>Postura</small><div class="v" id="v-post">–</div><div class="s" id="s-post">Estimación visual</div></div>
-    <div class="card kpi o" id="k-pomo"><small>Pomodoro</small><div class="v" id="v-pomo">25:00</div><div class="s" id="s-pomo">Trabajo</div></div>
-    <div class="card kpi" id="k-pres"><small>En el escritorio</small><div class="v" id="v-pres">–</div><div class="s" id="s-pres">Presencia por detección de cara</div></div>
-    <div class="card kpi o" id="k-fat"><small>Cansancio</small><div class="v" id="v-fat">–</div><div class="s" id="s-fat">Ojos, parpadeo, bostezos y cabezadas</div><div class="meter"><i id="fat-bar"></i></div></div>
+    <div class="card kpi"><small>Tiempo trabajando</small><b id="k-time">–</b><span id="k-time-s"></span></div>
+    <div class="card kpi"><small>Avisos por hora</small><b id="k-rate">–</b><span>Cuanto menos, mejor</span></div>
+    <div class="card kpi"><small>Con buena postura</small><b id="k-pos">–</b><span>Del tiempo medido</span></div>
+    <div class="card kpi"><small>Distancia media</small><b id="k-dist">–</b><span id="k-dist-s">Ideal: más de 60 cm</span></div>
+    <div class="card kpi"><small>Con la cabeza de frente</small><b id="k-head">–</b><span id="k-head-s">Del tiempo medido</span></div>
+    <div class="card kpi"><small>Cansancio medio</small><b id="k-fat">–</b><span>De 0 (despierto) a 100</span></div>
   </div>
-  <div class="grid">
-    <div class="col">
-      <div class="card">
-        <h2>Evolución de la distancia · últimos 3 minutos</h2>
-        <div class="fig" id="chart"><svg role="img" aria-label="Distancia a la pantalla en los últimos 3 minutos"></svg></div>
-      </div>
-      <div class="card">
-        <h2>Lo que recibe el backend</h2>
-        <pre id="payload">Inicia una sesión para ver la lectura enviada.</pre>
-        <p class="note">Es el mismo JSON con webcam, simulación o ESP32: cambiar de fuente no toca las reglas ni la persistencia (RNF-04). En este prototipo, el motor de reglas corre en el navegador.</p>
-      </div>
-    </div>
-    <div class="col">
-      <div class="card" id="src-card">
-        <h2 id="src-title">Fuente de datos</h2>
-        <div id="cam-box" hidden><div class="vid"><video id="vid" muted playsinline></video><span id="cam-st">Cámara apagada</span></div><p class="note" id="cam-info">Ojos y boca se analizan en cada fotograma, sin guardar imágenes.</p></div>
-        <div id="sim-box">
-          <div class="sl"><label for="sd">Distancia</label><input type="range" id="sd" min="30" max="100" value="64"><output id="od">64 cm</output></div>
-          <div class="sl"><label for="sl">Luz</label><input type="range" id="sl" min="0" max="100" value="58"><output id="ol">58</output></div>
-          <div class="sl"><label for="sp">Postura</label><input type="range" id="sp" min="0" max="100" value="86"><output id="op">86</output></div>
-          <div class="pre"><button data-p="64,58,86">Correcto</button><button data-p="42,58,80">Muy cerca</button><button data-p="62,18,84">Poca luz</button><button data-p="60,55,40">Encorvado</button><button data-s="away">Ausente</button><button data-s="drowsy">Somnoliento</button><button data-s="sleep">Ojos cerrados</button><button data-s="yawn">Bostezo</button><button data-s="nod">Cabezada</button></div>
-          <p class="note" id="sim-note">Mueve los controles o pulsa un escenario. Un aviso salta cuando el problema dura 10 s; ojos cerrados avisa a los 2 s; Somnoliento, bostezos y cabezadas suben la puntuación de cansancio. Correcto lo devuelve todo a la normalidad.</p>
-        </div>
-      </div>
-      <div class="card">
-        <h2>Alertas recientes</h2>
-        <ul class="al" id="alerts"></ul>
-      </div>
-    </div>
+  <div class="half">
+    <div class="card"><h2>Tiempo frente a la pantalla</h2><div class="bars" id="tbars"></div><div class="days" id="tdays"></div></div>
+    <div class="card"><h2>Avisos por día</h2><div class="bars" id="bars"></div><div class="days" id="days"></div><div class="leg" id="leg"></div></div>
   </div>
+  <div class="two">
+    <div class="card"><h2>Tu última sesión, minuto a minuto</h2><p class="muted" id="last-s"></p><div class="fig" id="lchart"><svg role="img" aria-label="Postura, cabeza de frente y cansancio de la última sesión"></svg></div>
+      <div class="leg"><span><i class="ln" style="background:var(--teal)"></i>Postura</span><span><i class="ln" style="background:var(--navy)"></i>Cabeza de frente</span><span><i class="ln" style="background:var(--violet)"></i>Cansancio</span></div></div>
+    <div class="card"><h2>Qué puedes mejorar</h2><div class="tips" id="tips"></div></div>
+  </div>
+  <details class="card tech"><summary>Historial de sesiones</summary>
+    <div class="scroll" style="margin-top:8px"><table><thead><tr><th>Inicio</th><th>Cómo se midió</th><th class="n">Duración</th><th class="n">Avisos</th><th class="n">Buena postura</th><th class="n">Distancia</th><th class="n">De frente</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <p class="muted" id="samplenote" style="margin-top:8px">Las sesiones marcadas como ejemplo son datos de demostración.</p>
+  </details>
 </section>
 
 <section id="v-ajustes" hidden>
-  <div class="head"><h1>Configuración</h1><button class="dan" id="reset">Restablecer valores</button></div>
-  <div class="two" style="margin-top:0">
-    <div class="card">
-      <h2>Fuente de datos preferida</h2>
-      <div class="src" id="srcs">
-        <label><input type="radio" name="src" value="cam"><div><b>Webcam del equipo</b><span>Modo previsto. Landmarks faciales con MediaPipe, en local. Necesita permiso de cámara.</span></div></label>
-        <label><input type="radio" name="src" value="sim"><div><b>Simulación</b><span>Para demostrar y probar las reglas sin cámara.</span></div></label>
-        <label><input type="radio" name="src" value="esp"><div><b>ESP32 + sensores</b><span>Alternativa. Aquí se simula: HC-SR04, LDR y flexor.</span></div></label>
-      </div>
-      <h2 style="margin-top:18px">Calibración</h2>
-      <ol>
-        <li>Pon la fuente en Webcam e inicia una sesión.</li>
-        <li>Siéntate recto a una distancia medida con flexómetro.</li>
-        <li>Escribe esa distancia y pulsa Calibrar.</li>
-      </ol>
-      <div class="f"><div><b>Distancia medida</b><span>En el momento de calibrar</span></div><input type="number" id="caldist" min="30" max="120" value="60"></div>
-      <div class="head" style="margin:10px 0 0"><button class="pri" id="calib">Calibrar ahora</button><span class="chip off" id="calst">Sin calibrar</span></div>
-      <p class="note">Sin calibrar, la distancia se calcula con una óptica típica de webcam y puede fallar en varios centímetros (riesgo R1).</p>
-    </div>
-    <div class="card">
-      <h2>Umbrales configurables</h2>
-      <div id="fields"></div>
-    </div>
+  <div class="head"><h1>Ajustes</h1></div>
+  <div class="card sect"><h2>Cómo te medimos</h2><p class="muted">Elige de dónde salen los datos. Puedes cambiarlo cuando quieras.</p>
+    <div class="opts" role="radiogroup" aria-label="Fuente de datos" id="srcs"></div>
+    <div class="acts" style="justify-content:flex-start"><button class="btn" id="cal-open">Calibrar ahora</button><span class="muted" id="cal-st" style="align-self:center"></span></div>
   </div>
-</section>
-
-<section id="v-estadisticas" hidden>
-  <div class="head"><h1>Estadísticas</h1><span class="chip off">Últimos 7 días</span><button id="clrs">Borrar ejemplos</button></div>
-  <div class="kpis">
-    <div class="card kpi"><small>Tiempo registrado</small><div class="v" id="st-time">–</div><div class="s" id="st-ses">–</div></div>
-    <div class="card kpi o"><small>Número de alertas</small><div class="v" id="st-al">–</div><div class="s" id="st-alh">–</div></div>
-    <div class="card kpi"><small>Postura favorable</small><div class="v" id="st-pos">–</div><div class="s">Lecturas sobre el umbral</div></div>
+  <div class="card sect"><h2>Avisos</h2><p class="muted">Cuánto esperamos antes de avisarte y cada cuánto repetimos un aviso.</p>
+    <div class="seg" role="radiogroup" aria-label="Sensibilidad" id="sens"></div><p class="segnote" id="sens-n"></p>
+    <label class="sw" style="margin-top:12px"><span><b>Mostrar avisos</b><br><span class="muted">En pantalla, con un mensaje abajo a la derecha</span></span><input type="checkbox" id="c-alerts"></label>
+    <label class="sw"><span><b>Sonido</b><br><span class="muted">Un pitido corto; tres si parece que te duermes</span></span><input type="checkbox" id="c-sound"></label>
   </div>
-  <div class="grid">
-    <div class="card"><h2>Alertas por día</h2><div class="bars" id="bars"></div><div class="days" id="days"></div><div class="leg" id="leg"></div></div>
-    <div class="card"><h2>Recomendaciones</h2><div class="recs" id="recs"></div></div>
+  <div class="card sect"><h2>Pausas</h2><p class="muted">Bloques de concentración con un descanso al final (técnica Pomodoro).</p>
+    <div class="seg" role="radiogroup" aria-label="Duración de las pausas" id="pomos"></div>
   </div>
-  <div class="card" style="margin-top:14px"><h2>Sesiones</h2><div class="scroll"><table class="stack"><thead><tr><th>Inicio</th><th>Fuente</th><th class="n">Duración</th><th class="n">Alertas</th><th class="n">Postura</th></tr></thead><tbody id="rows"></tbody></table></div>
-  <p class="note" id="samplenote">Las sesiones marcadas como ejemplo son datos de demostración, no mediciones reales.</p></div>
+  <details class="card tech sect"><summary>Opciones avanzadas</summary><div id="fields" style="margin-top:8px"></div></details>
+  <div class="card sect"><h2>Tus datos</h2><p class="muted" id="store-n">Se guardan solo en este navegador, cada pocos segundos mientras dura la sesión.</p>
+    <div class="acts" style="justify-content:flex-start"><button class="btn" id="tour">Ver la configuración guiada</button><button class="btn dan" id="wipe">Borrar todo el historial</button></div>
+  </div>
 </section>
 </main>
 </div>
-<div id="toasts" aria-live="polite"></div>
+
+<div class="ov" id="wiz" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="wz-t"><div class="steps" id="wz-steps"></div><div id="wz-body"></div></div></div>
+<div class="ov" id="confirm" hidden><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="cf-t" style="width:min(440px,100%)"><h2 id="cf-t">¿Borrar todo el historial?</h2><p class="lead">Se eliminarán todas las sesiones y avisos guardados en este navegador. No se puede deshacer.</p><div class="acts"><button class="btn" id="cf-no">Cancelar</button><button class="btn pri" id="cf-yes" style="background:var(--red);border-color:var(--red)">Borrar</button></div></div></div>
+<video id="vid" muted playsinline hidden></video>
+<div id="toasts" aria-live="assertive"></div>
+
 <script>
 {
 const $=s=>document.querySelector(s);
-const KEY='fokus.v1';
-const DEF={minDist:60,minLight:35,posMin:70,pomo:25,brk:5,persist:10,cooldown:60,sleepSec:2,fatMax:60,awaySec:30,alerts:true,sound:true};
-const T={dist:{n:'Distancia',c:'var(--teal)',m:'Demasiado cerca de la pantalla',r:'Aléjate hasta unos 60 cm o más.'},light:{n:'Iluminación',c:'var(--orange)',m:'Luz insuficiente',r:'Enciende una luz o acércate a una ventana.'},post:{n:'Postura',c:'var(--red)',m:'Postura mantenida incorrecta',r:'Endereza la espalda y sube la cabeza.'},brk:{n:'Descanso',c:'var(--navy)',m:'Toca descanso',r:'Levántate y estira unos minutos.'},sleep:{n:'Sueño',c:'var(--violet)',m:'¿Te estás durmiendo?',r:'Llevas los ojos cerrados varios segundos. Levántate, bebe agua o para un momento.'},fatigue:{n:'Cansancio',c:'var(--slate)',m:'Señales de cansancio',r:'Párpados pesados o bostezos seguidos. Haz una pausa de 5 minutos.'}};
-const RULES=['dist','light','post','sleep','fatigue'];
-const SRC={cam:{mode:'WEBCAM',t:'Webcam · procesamiento local'},sim:{mode:'SIMULATED',t:'Simulación'},esp:{mode:'ESP32',t:'ESP32 + sensores (simulado)'}};
-const day=864e5;
-function seed(){const out=[],now=new Date();const d=[[3,1,2,1,108,82],[5,2,1,3,135,74],[2,0,1,2,96,88],[6,3,4,4,152,69],[1,1,0,1,64,91],[4,2,2,2,121,79]];
-  d.forEach((r,i)=>{const t=new Date(now.getFullYear(),now.getMonth(),now.getDate()-6+i,9+i%3,15).getTime();out.push({start:t,sec:r[4]*60,src:i%4==3?'ESP32':'WEBCAM',counts:{dist:r[0],light:r[1],post:r[2],brk:r[3]},fav:r[5],pres:Math.round(r[4]*60*(.84+i%3*.05)),sample:true})});return out}
-let st={settings:{...DEF},cal:null,source:'sim',history:null};
-try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j)st={...st,...j,settings:{...DEF,...(j.settings||{})}}}catch(e){}
-if(!Array.isArray(st.history))st.history=seed();
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
-const S=()=>st.settings;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ico=id=>'<svg><use href="#i-'+id+'"/></svg>';
+const KEY='fokus.v2',day=864e5;
+const SENS={suave:{persist:20,cooldown:120,fatMax:70,sleepSec:3,label:'Suave',note:'Avisa cuando un problema dura 20 s y repite como mucho cada 2 minutos.'},
+  normal:{persist:10,cooldown:60,fatMax:60,sleepSec:2,label:'Normal',note:'Avisa cuando un problema dura 10 s y repite como mucho cada minuto. Recomendado.'},
+  estricta:{persist:5,cooldown:30,fatMax:50,sleepSec:1.5,label:'Estricta',note:'Avisa a los 5 s y repite cada 30 s. Útil para corregir un hábito concreto.'}};
+const POMOS=[[25,5],[50,10],[90,15]];
+const DEF={minDist:60,minLight:35,posMin:70,headMax:25,pomo:25,brk:5,persist:10,cooldown:60,sleepSec:2,fatMax:60,awaySec:30,sens:'normal',alerts:true,sound:true};
+const T={dist:{n:'Distancia',i:'dist',m:'Estás muy cerca de la pantalla',r:'Échate un poco hacia atrás: lo ideal es más de 60 cm.',c:'var(--teal)'},
+  light:{n:'Luz',i:'light',m:'Hay poca luz',r:'Enciende una lámpara o abre la persiana para no forzar la vista.',c:'var(--amber)'},
+  post:{n:'Postura',i:'post',m:'Te estás encorvando',r:'Apoya la espalda, baja los hombros y sube la cabeza.',c:'var(--red)'},
+  head:{n:'Cabeza',i:'head',m:'Tienes la cabeza girada',r:'Pon la pantalla justo delante de ti para no forzar el cuello.',c:'var(--navy)'},
+  brk:{n:'Descanso',i:'clock',m:'Hora de descansar',r:'Levántate, estira y mira lejos unos minutos.',c:'#9aa9b8'},
+  sleep:{n:'Sueño',i:'moon',m:'¿Te estás durmiendo?',r:'Llevas varios segundos con los ojos cerrados. Levántate o bebe agua.',c:'var(--violet)'},
+  fatigue:{n:'Cansancio',i:'eye',m:'Se te ve cansado',r:'Haz una pausa de 5 minutos: camina un poco o mira por la ventana.',c:'#a07ce0'}};
+const SRC={cam:{mode:'WEBCAM',i:'cam',t:'Con mi cámara',d:'Recomendado. Mide distancia, luz, postura, cabeza y cansancio con la webcam.'},
+  sim:{mode:'SIMULATED',i:'flask',t:'Modo demostración',d:'Sin cámara. Simulas situaciones para ver cómo funciona.'},
+  esp:{mode:'ESP32',i:'chip',t:'Sensores ESP32',d:'Distancia, luz y postura con sensores (aquí, simulados). No ve la cabeza ni los ojos.'}};
+const SRCN={WEBCAM:'Cámara',SIMULATED:'Demostración',ESP32:'Sensores'};
+const cl=v=>Math.max(0,Math.min(1,v)),cl1=v=>Math.max(-1,Math.min(1,v));
 const pad=n=>String(n).padStart(2,'0');
-const mmss=s=>pad(Math.floor(s/60))+':'+pad(s%60);
+const mmss=s=>pad(Math.floor(s/60))+':'+pad(Math.floor(s%60));
 const hm=d=>{const x=new Date(d);return pad(x.getHours())+':'+pad(x.getMinutes())};
-const dur=sec=>{const m=Math.round(sec/60);return m>=60?Math.floor(m/60)+' h '+pad(m%60)+' m':m+' min'};
+const dur=sec=>{const m=Math.round(sec/60);return m>=60?Math.floor(m/60)+' h '+pad(m%60)+' min':m+' min'};
+const total=c=>Object.values(c||{}).reduce((a,b)=>a+b,0);
 
-/* ---------- avisos ---------- */
+/* ---------- almacenamiento ---------- */
+function seed(){const out=[],now=new Date(),d=[[3,1,2,1,108,82,66,78,22],[5,2,1,3,135,74,61,70,31],[2,0,1,2,96,88,68,84,18],[6,3,4,4,152,69,57,63,38],[1,1,0,1,64,91,70,88,15],[4,2,2,2,121,79,63,75,27]];
+  d.forEach((r,i)=>{const t=new Date(now.getFullYear(),now.getMonth(),now.getDate()-6+i,9+i%3,15).getTime();
+    out.push({id:'ej'+i,start:t,sec:r[4]*60,src:i%4==3?'ESP32':'WEBCAM',counts:{dist:r[0],light:r[1],post:r[2],brk:r[3],head:i%3},fav:r[5],pres:Math.round(r[4]*60*(.84+i%3*.05)),
+      avgDist:r[6],front:i%4==3?null:r[7],avgFat:i%4==3?null:r[8],avgPost:r[5]-6,sample:true,mins:[]})});return out}
+let canStore=true;try{localStorage.setItem('fokus.t','1');localStorage.removeItem('fokus.t')}catch(e){canStore=false}
+let st={settings:{...DEF},cal:null,source:'sim',history:null,welcomed:false};
+try{let j=canStore&&JSON.parse(localStorage.getItem(KEY)||'null');
+  if(!j&&canStore){const o=JSON.parse(localStorage.getItem('fokus.v1')||'null');if(o)j={cal:o.cal,source:o.source,history:(o.history||[]).map((x,i)=>({...x,id:'v1-'+i+'-'+x.start}))}}
+  if(j)st={...st,...j,settings:{...DEF,...(j.settings||{})}}}catch(e){}
+if(!Array.isArray(st.history))st.history=seed();
+st.history.forEach(x=>{if(x.live)x.live=false});
+const save=()=>{if(!canStore)return;try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){/* lleno: recorta los minutos de las sesiones antiguas */st.history.slice(0,-5).forEach(x=>x.mins=[]);try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e2){}}};
+const S=()=>st.settings;
+
+/* ---------- avisos emergentes y sonido ---------- */
 let actx=null;
 function beep(n=1,f=660){if(!S().sound)return;try{actx=actx||new AudioContext();for(let i=0;i<n;i++){const t=actx.currentTime+i*.42,o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.setValueAtTime(n>1?.25:.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.35)}}catch(e){}}
-function toast(title,body){const el=document.createElement('div');el.className='toast';el.innerHTML='<b></b><span></span>';el.firstChild.textContent=title;el.lastChild.textContent=body;$('#toasts').append(el);setTimeout(()=>el.remove(),6000)}
+function toast(title,body,c){const el=document.createElement('div');el.className='toast';if(c)el.style.setProperty('--c',c);el.innerHTML='<b></b><span></span>';el.firstChild.textContent=title;el.lastChild.textContent=body;$('#toasts').append(el);setTimeout(()=>el.remove(),7000)}
 
-/* ---------- fuente: cámara ---------- */
-const cam={stream:null,lm:null,on:false,last:null,timer:0,cv:document.createElement('canvas'),base:null};
+/* ---------- cámara (MediaPipe en el navegador) ---------- */
+const cam={stream:null,lm:null,on:false,last:null,timer:0,cv:document.createElement('canvas'),base:null,err:null};
 const vid=$('#vid');
 const camSt=t=>{$('#cam-st').textContent=t};
+function placeVideo(slot){if(!slot)return;let w=slot.querySelector('.vid');if(!w){w=document.createElement('div');w.className='vid';w.innerHTML='<span class="tag"><i></i>Cámara activa</span>';slot.append(w)}w.prepend(vid);vid.hidden=false}
 async function startCam(){
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('no-api');
+  if(cam.on)return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('Este navegador no permite usar la cámara aquí.');
   cam.stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'},audio:false});
-  vid.srcObject=cam.stream;await vid.play();cam.on=true;cam.base=st.cal?st.cal.base:null;camLoop();
-  if(!cam.lm){camSt('Cargando modelo de landmarks…');try{const v='0.10.14',m=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'+v+'/vision_bundle.mjs');const fs=await m.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'+v+'/wasm');cam.lm=await m.FaceLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true})}catch(e){cam.lm=null;camSt('Sin modelo: solo se mide la luz');return}}
-  camSt(st.cal?'Cámara activa · calibrada':'Cámara activa · sin calibrar');
+  vid.srcObject=cam.stream;await vid.play();cam.on=true;cam.base=st.cal&&st.cal.base&&st.cal.base.my!=null?st.cal.base:null;camLoop();
+  if(!cam.lm){camSt('Preparando el análisis de la cara…');try{const v='0.10.14',m=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'+v+'/vision_bundle.mjs');const fs=await m.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'+v+'/wasm');cam.lm=await m.FaceLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true})}catch(e){cam.lm=null;camSt('No se pudo cargar el análisis de la cara (¿sin conexión?). Solo medimos la luz.');return}}
+  camSt(st.cal?'Cámara lista y calibrada.':'Cámara lista. Calibra para medir mejor la distancia.');
 }
-function stopCam(){cam.on=false;clearTimeout(cam.timer);if(cam.stream)cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null;vid.srcObject=null;camSt('Cámara apagada')}
+function stopCam(){cam.on=false;clearTimeout(cam.timer);if(cam.stream)cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null;vid.srcObject=null;vid.hidden=true;camSt('Cámara apagada.')}
+/* Orientación de la cabeza. Magnitud: matriz de pose de MediaPipe (grados respecto a la cámara).
+   Sentido: landmarks, que no dependen del espejo del vídeo. + = hacia tu izquierda / hacia abajo. */
+function headPose(g,base){
+  const sgn=(v,f)=>v>0?1:v<0?-1:f;
+  const dYaw=g.my!=null&&base.my!=null?Math.abs(g.my-base.my):Math.abs(Math.asin(cl1((g.off-base.off)/.9)))*57.3;
+  const dPit=g.mp!=null&&base.mp!=null?Math.abs(g.mp-base.mp):Math.abs(g.pitch-base.pitch)*200;
+  return{yaw:dYaw*sgn(g.off-base.off,1),pitch:dPit*sgn(g.pitch-base.pitch,1),roll:g.roll-(base.roll||0),
+    camYaw:g.my!=null?Math.abs(g.my):Math.abs(Math.asin(cl1(g.off/.9)))*57.3,camPitch:g.mp!=null?Math.abs(g.mp):null};
+}
 function camLoop(){
   if(!cam.on)return;
   if(vid.readyState>=2){
     const c=cam.cv;c.width=64;c.height=48;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(vid,0,0,64,48);
     const d=x.getImageData(0,0,64,48).data;let s=0;for(let i=0;i<d.length;i+=4)s+=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];
-    const r={light:Math.round(s/(d.length/4)/255*100),dist:null,post:null,face:false};
+    const r={light:Math.round(s/(d.length/4)/255*100),dist:null,post:null,face:false,head:null};
     if(cam.lm){const res=cam.lm.detectForVideo(vid,performance.now());const L=res.faceLandmarks&&res.faceLandmarks[0];
-      if(L){const W=vid.videoWidth,H=vid.videoHeight,P=i=>({x:L[i].x*W,y:L[i].y*H});const a=P(468),b=P(473),n=P(1),ch=P(152),tp=P(10);
+      if(L){const W=vid.videoWidth,H=vid.videoHeight,P=i=>({x:L[i].x*W,y:L[i].y*H});const a=P(468),b=P(473),n=P(1),ch=P(152),tp=P(10),lc=P(234),rc=P(454);
         const ipd=Math.hypot(a.x-b.x,a.y-b.y),ey=(a.y+b.y)/2,fh=Math.hypot(tp.x-ch.x,tp.y-ch.y);
-        const g={ipd,ypos:ey/H,pitch:(n.y-ey)/fh,roll:Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI};
+        let roll=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;if(roll>90)roll-=180;else if(roll<-90)roll+=180;
+        const M=res.facialTransformationMatrixes&&res.facialTransformationMatrixes[0]&&res.facialTransformationMatrixes[0].data,dg=180/Math.PI;
+        const g={ipd,ypos:ey/H,pitch:(n.y-ey)/fh,roll,off:(n.x-(lc.x+rc.x)/2)/Math.max(1,Math.abs(rc.x-lc.x)/2),
+          mp:M?Math.atan2(M[6],M[10])*dg:null,my:M?Math.asin(cl1(-M[2]))*dg:null};
         r.face=true;r.geo=g;
         r.dist=st.cal?st.cal.dist*st.cal.ipd/ipd:.75*W*6.3/ipd;
         if(!cam.base)cam.base=g;
-        const B=cam.base,roll=Math.abs(g.roll>90?g.roll-180:g.roll<-90?g.roll+180:g.roll);
-        const pen=Math.max(0,roll-5)*3+Math.max(0,g.ypos-B.ypos-.03)*300+Math.max(0,g.ipd/B.ipd-1.1)*150+Math.max(0,Math.abs(g.pitch-B.pitch)-.03)*400;
+        const B=cam.base;
+        const pen=Math.max(0,Math.abs(roll)-5)*3+Math.max(0,g.ypos-B.ypos-.03)*300+Math.max(0,g.ipd/B.ipd-1.1)*150+Math.max(0,Math.abs(g.pitch-B.pitch)-.03)*400;
         r.post=Math.max(0,Math.min(100,100-pen));
+        r.head=headPose(g,B);
         const bs=res.faceBlendshapes&&res.faceBlendshapes[0]&&res.faceBlendshapes[0].categories,sc=nm=>{const c=bs&&bs.find(x=>x.categoryName===nm);return c?c.score:null};
         const D=(i,j)=>{const p=P(i),q=P(j);return Math.hypot(p.x-q.x,p.y-q.y)};
         const bL=sc('eyeBlinkLeft'),bR=sc('eyeBlinkRight'),jaw=sc('jawOpen');
         const ear=(D(159,145)/D(33,133)+D(386,374)/D(263,362))/2;
-        const M=res.facialTransformationMatrixes&&res.facialTransformationMatrixes[0]&&res.facialTransformationMatrixes[0].data,dg=180/Math.PI;
-        const pose=M?{pitch:Math.atan2(M[6],M[10])*dg,yaw:Math.asin(Math.max(-1,Math.min(1,-M[2])))*dg}:{pitch:g.pitch*200,yaw:0};
+        const pose=M?{pitch:g.mp,yaw:g.my}:{pitch:g.pitch*200,yaw:0};
         r.jaw=jaw!=null?jaw:Math.min(1,D(13,14)/D(61,291)/.9);
         feedEye({lid:bL!=null&&bR!=null?(bL+bR)/2:null,ear,jaw:r.jaw,pose},Date.now());}
       else lostFace()}
@@ -288,18 +464,11 @@ function camLoop(){
   cam.timer=setTimeout(camLoop,125);
 }
 
-/* ---------- cansancio ----------
-   1. Línea base personal: 30 s mirando la pantalla con normalidad (párpados, EAR y pose de la cabeza).
-   2. Cierre relativo a esa base, así gafas u ojos rasgados no cuentan como "cerrados".
-   3. Se descartan los fotogramas con la cabeza girada o mirando al teclado: ahí los párpados engañan.
-   4. Señales: PERCLOS ponderado en el tiempo, parpadeos lentos (≥300 ms), duración media del parpadeo,
-      microsueños (0,5–4 s), bostezos (boca abierta ≥1,5 s), cabezadas (ojos cerrados y luego la cabeza cae) y tiempo seguido.
-   5. Puntuación 0–100 suavizada (~10 s); avisa si pasa del umbral durante 20 s. */
+/* ---------- cansancio: línea base personal, PERCLOS, parpadeos lentos, microsueños, bostezos y cabezadas ---------- */
 const CAL_MS=3e4,fat={};
 function resetFat(){Object.assign(fat,{t0:null,cal:[],base:null,hist:[],blinks:[],yawns:[],nods:[],micro:[],cs:null,js:null,jc:false,last:null,nod:null})}
 resetFat();
 const med=a=>{const q=[...a].sort((x,y)=>x-y);return q.length?q[Math.floor(q.length/2)]:null};
-const cl=v=>Math.max(0,Math.min(1,v));
 function lostFace(){fat.cs=null;fat.js=null;fat.last=null;fat.nod=null}
 function feedEye(o,t){
   const dt=fat.last?Math.min(250,t-fat.last):125;fat.last=t;
@@ -325,59 +494,95 @@ function fatigue(t){
     longBlinks:b.filter(x=>x[1]>=300).length*6e4/span,micro:fat.micro.length,yawns:fat.yawns.length,nods:fat.nods.length,valid:ta?tv/ta:1};
 }
 function fscore(f,onMin){
-  const parts=[['PERCLOS '+Math.round(f.perclos)+' %',30*cl((f.perclos-4)/21)],['parpadeos lentos',20*cl(f.longBlinks/6)],['parpadeo de '+Math.round(f.blinkMs)+' ms',10*cl((f.blinkMs-180)/240)],
-    [f.yawns+(f.yawns===1?' bostezo':' bostezos'),15*cl(f.yawns/3)],[f.micro+(f.micro===1?' microsueño':' microsueños'),10*cl(f.micro/2)],[f.nods+(f.nods===1?' cabezada':' cabezadas'),10*cl(f.nods)],[Math.round(onMin)+' min sin parar',5*cl((onMin-60)/60)]];
+  const parts=[['los párpados pesados',30*cl((f.perclos-4)/21)],['parpadeos lentos',20*cl(f.longBlinks/6)],['parpadeos largos',10*cl((f.blinkMs-180)/240)],
+    [f.yawns+(f.yawns===1?' bostezo':' bostezos'),15*cl(f.yawns/3)],['ojos que se cierran',10*cl(f.micro/2)],[f.nods+(f.nods===1?' cabezada':' cabezadas'),10*cl(f.nods)],['mucho rato sin parar',5*cl((onMin-60)/60)]];
   return{score:parts.reduce((a,x)=>a+x[1],0),why:parts.filter(x=>x[1]>=3).sort((x,y)=>y[1]-x[1]).slice(0,2).map(x=>x[0])};
 }
 
-/* ---------- lectura + adaptador ---------- */
-const sim={d:64,l:58,p:86,away:false,sleep:null,drowsy:false,yawns:[],nods:[]};
+/* ---------- lectura de la fuente ---------- */
+const sim={d:64,l:58,p:86,yaw:0,roll:0,away:false,sleep:null,drowsy:false,yawns:[],nods:[]};
 const jit=(v,a)=>v+(Math.random()-.5)*a;
 function read(){
   const t=Date.now();
-  if(st.source==='cam'){const r=cam.last;if(!r)return{dist:null,light:null,post:null,present:false,fat:null,flags:{faceDetected:false,cameraReady:false}};
+  if(st.source==='cam'){const r=cam.last;if(!r)return{dist:null,light:null,post:null,head:null,present:false,fat:null,flags:{faceDetected:false,cameraReady:false}};
     const present=cam.lm?r.face:true;
-    return{dist:r.dist,light:r.light,post:r.post,present,fat:present&&cam.lm?fatigue(t):null,flags:{faceDetected:r.face,calibrated:!!st.cal,landmarks:!!cam.lm}}}
-  const f=st.source==='esp'?{sensors:['HC-SR04','LDR','flex'],simulated:true}:{simulated:true};
+    return{dist:r.dist,light:r.light,post:r.post,head:r.head,present,fat:present&&cam.lm?fatigue(t):null,flags:{faceDetected:r.face,calibrated:!!st.cal,landmarks:!!cam.lm}}}
+  const esp=st.source==='esp',f=esp?{sensors:['HC-SR04','LDR','flex'],simulated:true}:{simulated:true};
   sim.yawns=sim.yawns.filter(x=>x>t-3e5);sim.nods=sim.nods.filter(x=>x>t-3e5);
-  if(sim.away)return{dist:null,light:Math.round(jit(sim.l,4)),post:null,present:false,fat:null,flags:{...f,faceDetected:false}};
-  const dz=sim.drowsy,fz=st.source==='esp'?null:{calib:0,closedFor:sim.sleep?(t-sim.sleep)/1e3:0,perclos:sim.sleep?Math.min(100,40+(t-sim.sleep)/1e3*5):Math.max(0,jit(dz?20:4,3)),blinkRate:Math.round(jit(dz?9:15,3)),blinkMs:jit(dz?390:170,30),longBlinks:dz?jit(5,1.5):jit(.3,.4),micro:dz?2:0,yawns:sim.yawns.length,nods:sim.nods.length,valid:1};
-  return{dist:jit(sim.d,2.4),light:Math.round(jit(sim.l,4)),post:Math.max(0,Math.min(100,jit(sim.p,5))),present:true,fat:fz,flags:f};
+  if(sim.away)return{dist:null,light:Math.round(jit(sim.l,4)),post:null,head:null,present:false,fat:null,flags:{...f,faceDetected:false}};
+  const dz=sim.drowsy,fz=esp?null:{calib:0,closedFor:sim.sleep?(t-sim.sleep)/1e3:0,perclos:sim.sleep?Math.min(100,40+(t-sim.sleep)/1e3*5):Math.max(0,jit(dz?20:4,3)),blinkRate:Math.round(jit(dz?9:15,3)),blinkMs:jit(dz?390:170,30),longBlinks:dz?jit(5,1.5):jit(.3,.4),micro:dz?2:0,yawns:sim.yawns.length,nods:sim.nods.length,valid:1};
+  const nod=sim.nods.some(x=>x>t-2500),yw=jit(sim.yaw,2.5),pt=jit(nod?24:(100-sim.p)/4,2),rl=jit(sim.roll,1.5);
+  const head=esp?null:{yaw:yw,pitch:pt,roll:rl,camYaw:Math.abs(yw+3),camPitch:Math.abs(pt+8)};
+  return{dist:jit(sim.d,2.4),light:Math.round(jit(sim.l,4)),post:Math.max(0,Math.min(100,jit(sim.p,5))),head,present:true,fat:fz,flags:f};
 }
 const ema={};
 const sm=(k,v)=>v==null?(ema[k]=null):(ema[k]=ema[k]==null?v:ema[k]*.6+v*.4);
+function headInfo(y,p,r){
+  if(y==null)return null;const s=S().headMax;
+  if(Math.abs(y)>=s)return{k:'turn',bad:true,v:'Girada a la '+(y>0?'izquierda':'derecha'),h:'Giras la cabeza '+Math.round(Math.abs(y))+'° hacia tu '+(y>0?'izquierda':'derecha')+'.'};
+  if(Math.abs(r)>=15)return{k:'tilt',bad:true,v:'Ladeada',h:'Inclinas la cabeza '+Math.round(Math.abs(r))+'° hacia tu '+(r>0?'izquierda':'derecha')+'.'};
+  if(p>=20)return{k:'down',bad:false,v:'Mirando abajo',h:'Bajas la cabeza '+Math.round(p)+'°. Normal si miras el teclado.'};
+  if(p<=-15)return{k:'up',bad:false,v:'Mirando arriba',h:'Subes la cabeza '+Math.round(-p)+'°. ¿La pantalla está muy alta?'};
+  return{k:'front',bad:false,v:'De frente',h:'Giro '+Math.round(Math.abs(y))+'° · inclinación '+Math.round(Math.abs(p))+'° · ladeo '+Math.round(Math.abs(r))+'°.'};
+}
 
-/* ---------- sesión, reglas y Pomodoro ---------- */
-let ses=null,clock=0;const RS={};
-function newSes(demo){
+/* ---------- sesión, reglas (con silencio) y Pomodoro ---------- */
+let ses=null,clock=0,last=null;const RS={},mute={};let dndUntil=0;
+const RULES=['dist','light','post','head','sleep','fatigue'];
+function newSes(){
   const now=Date.now();
-  ses={id:Math.floor(now/1000)%100000,start:now,sec:0,phase:'work',left:S().pomo*60,alerts:[],counts:{dist:0,light:0,post:0,brk:0,sleep:0,fatigue:0},n:0,fav:0,series:[],paused:false,src:SRC[st.source].mode,pres:0,away:0,awaySince:null,streak:0,fs:null};
-  if(demo){ses.sec=1178;ses.start=now-1178e3;ses.left=Math.max(60,S().pomo*60-1178);ses.n=1100;ses.fav=946;ses.pres=1102;ses.away=76;
-    for(let i=0;i<120;i++)ses.series.push(63+5*Math.sin(i/9)+Math.sin(i*1.7)*1.5-(i>40&&i<58?9:0));
-    ses.alerts.push({k:'light',t:now-374e3,demo:true});ses.counts.light=1;ses.demo=true}
+  ses={id:'s'+now,num:Math.floor(now/1000)%100000,start:now,sec:0,phase:'work',left:S().pomo*60,alerts:[],counts:{dist:0,light:0,post:0,head:0,brk:0,sleep:0,fatigue:0},n:0,fav:0,series:[],paused:false,src:SRC[st.source].mode,pres:0,away:0,awaySince:null,streak:0,fs:null,
+    agg:{d:0,dn:0,l:0,ln:0,p:0,pn:0,f:0,fn:0,hn:0,front:0,turned:0},mins:[],mb:null};
   RULES.forEach(k=>RS[k]={});resetFat();
 }
+const muted=(k,now)=>k!=='sleep'&&((mute[k]||0)>now||dndUntil>now);
 function raise(k,now){
   ses.counts[k]=(ses.counts[k]||0)+1;ses.alerts.unshift({k,t:now});ses.alerts.length=Math.min(ses.alerts.length,20);
-  if(S().alerts){toast(T[k].m,T[k].r);k==='sleep'?beep(3,880):beep()}
-  renderAlerts();
+  if(S().alerts){toast(T[k].m,T[k].r,T[k].c);k==='sleep'?beep(3,880):beep()}
+  renderAlerts();persist(false);
 }
 function rule(k,v,bad,ok,now,per,cd){
-  const r=RS[k];per=per??S().persist;cd=cd??S().cooldown;
-  if(v==null){r.since=null;return}
+  const r=RS[k];per=per??S().persist;cd=cd??S().cooldown;r.per=per;
+  if(v==null||muted(k,now)){r.since=null;return}
   if(bad){if(r.since==null)r.since=now;if(now-r.since>=per*1e3&&now-(r.last||0)>=cd*1e3){r.last=now;raise(k,now)}}
   else if(ok)r.since=null;
 }
+const pending=(k,now)=>{const r=RS[k];if(!r||r.since==null||(r.last&&r.last>=r.since))return null;return Math.max(0,Math.ceil((r.per||S().persist)-(now-r.since)/1e3))};
+/* Guarda la sesión en curso en el historial (se sobrescribe por id): si cierras la pestaña, no se pierde. */
+function record(){
+  const a=ses.agg,avg=(s,n,dp=0)=>n?+(s/n).toFixed(dp):null;
+  return{id:ses.id,start:ses.start,sec:ses.sec,src:ses.src,counts:{...ses.counts},fav:ses.n?Math.round(ses.fav/ses.n*100):null,pres:ses.pres,
+    avgDist:avg(a.d,a.dn),avgLight:avg(a.l,a.ln),avgPost:avg(a.p,a.pn),avgFat:avg(a.f,a.fn),front:a.hn?Math.round(a.front/a.hn*100):null,turnedSec:a.turned,mins:ses.mins.slice(-600),live:true};
+}
+function persist(final){
+  if(!ses||ses.sec<5)return;
+  const r=record();r.live=!final;const i=st.history.findIndex(x=>x.id===r.id);
+  if(i>=0)st.history[i]=r;else st.history.push(r);
+  if(st.history.length>500)st.history.splice(0,st.history.length-500);
+  save();if(!$('#v-semana').hidden)renderWeek();
+}
+addEventListener('pagehide',()=>persist(true));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')persist(false)});
+function minute(p,front){
+  const now=Date.now(),b=ses.mb;
+  if(!b||now-b.t>=6e4){if(b&&b.c)ses.mins.push({t:b.t,d:b.dn?Math.round(b.d/b.dn):null,p:b.pn?Math.round(b.p/b.pn):null,f:b.fn?Math.round(b.f/b.fn):null,h:b.hn?Math.round(b.h/b.hn*100):null,pr:Math.round(b.pr/b.c*100)});
+    ses.mb={t:now,c:0,d:0,dn:0,p:0,pn:0,f:0,fn:0,h:0,hn:0,pr:0}}
+  const m=ses.mb;m.c++;if(p.present)m.pr++;
+  if(p.distanceCm!=null){m.d+=p.distanceCm;m.dn++}if(p.postureScore!=null){m.p+=p.postureScore;m.pn++}if(p.fatigueScore!=null){m.f+=p.fatigueScore;m.fn++}if(front!=null){m.h+=front?1:0;m.hn++}
+}
 function tick(){
   if(!ses||ses.paused)return;
-  const now=Date.now();ses.sec++;
-  if(--ses.left<=0){if(ses.phase==='work'){ses.phase='break';ses.left=S().brk*60;raise('brk',now)}else{ses.phase='work';ses.left=S().pomo*60;toast('Fin del descanso','Empieza otro bloque de trabajo.')}}
-  const m=read(),s=S();
-  if(m.present){ses.pres++;ses.streak++;if(ses.awaySince&&now-ses.awaySince>=6e4)toast('De vuelta al escritorio','Has estado fuera '+dur((now-ses.awaySince)/1e3)+'.');ses.awaySince=null}
+  const now=Date.now(),s=S();ses.sec++;
+  if(--ses.left<=0){if(ses.phase==='work'){ses.phase='break';ses.left=s.brk*60;raise('brk',now)}else{ses.phase='work';ses.left=s.pomo*60;toast('Fin del descanso','Vuelve cuando quieras: empieza otro bloque de concentración.','var(--teal)')}}
+  const m=read();
+  if(m.present){ses.pres++;ses.streak++;if(ses.awaySince&&now-ses.awaySince>=6e4)toast('Bienvenido de vuelta','Has estado fuera '+dur((now-ses.awaySince)/1e3)+'.','var(--teal)');ses.awaySince=null}
   else{ses.away++;if(ses.awaySince==null)ses.awaySince=now}
   const away=ses.awaySince!=null&&now-ses.awaySince>=s.awaySec*1e3;if(away)ses.streak=0;
-  const dist=sm('d',m.dist),light=sm('l',m.light),post=sm('p',m.post),f=m.fat;
-  const p={sessionId:ses.id,capturedAt:new Date(now).toISOString(),sourceMode:SRC[st.source].mode,present:m.present,distanceCm:dist==null?null:+dist.toFixed(1),lightEstimate:light==null?null:Math.round(light),postureScore:post==null?null:Math.round(post),
+  const dist=sm('d',m.dist),light=sm('l',m.light),post=sm('p',m.post),f=m.fat,h=m.head;
+  const hy=sm('hy',h&&h.yaw),hp=sm('hp',h&&h.pitch),hr=sm('hr',h&&h.roll),hcy=sm('hcy',h&&h.camYaw),hcp=sm('hcp',h&&h.camPitch);
+  const hi=headInfo(hy,hp,hr);
+  const p={sessionId:ses.num,capturedAt:new Date(now).toISOString(),sourceMode:SRC[st.source].mode,present:m.present,distanceCm:dist==null?null:+dist.toFixed(1),lightEstimate:light==null?null:Math.round(light),postureScore:post==null?null:Math.round(post),
+    headYawDeg:hy==null?null:Math.round(hy),headPitchDeg:hp==null?null:Math.round(hp),headRollDeg:hr==null?null:Math.round(hr),headToCameraDeg:hcy==null?null:Math.round(Math.hypot(hcy,hcp||0)),headPose:hi?hi.k:null,
     fatigueScore:null,eyesClosedSec:null,perclos:null,blinkRate:null,blinkMs:null,longBlinksMin:null,microsleeps5m:null,yawns5m:null,nods5m:null,qualityFlags:m.flags};
   let why=[];
   if(f&&!f.calib){const fr=fscore(f,ses.streak/60);ses.fs=ses.fs==null?fr.score:ses.fs*.9+fr.score*.1;why=fr.why;
@@ -387,124 +592,295 @@ function tick(){
   rule('dist',p.distanceCm,p.distanceCm<s.minDist,p.distanceCm>=s.minDist+3,now);
   rule('light',m.present?p.lightEstimate:null,p.lightEstimate<s.minLight,p.lightEstimate>=s.minLight+5,now);
   rule('post',p.postureScore,p.postureScore<s.posMin,p.postureScore>=s.posMin+5,now);
+  rule('head',hi?1:null,hi&&hi.bad,hi&&!hi.bad,now,Math.max(20,s.persist));
   rule('sleep',p.eyesClosedSec,p.eyesClosedSec>=s.sleepSec,p.eyesClosedSec<.3,now,0,15);
   rule('fatigue',p.fatigueScore,p.fatigueScore>=s.fatMax,p.fatigueScore<s.fatMax-10,now,20,300);
   ses.series.push(p.distanceCm);if(ses.series.length>180)ses.series.shift();
   if(p.postureScore!=null){ses.n++;if(p.postureScore>=s.posMin)ses.fav++}
-  renderLive(p,now,away,f,why);draw();setState(away);
-  if(st.source==='cam'&&cam.lm)$('#cam-info').textContent=!m.present?'Sin cara en imagen: cuenta como ausencia.':f&&f.calib?'Aprendiendo cómo son tus ojos abiertos: mira a la pantalla con normalidad '+f.calib+' s.':(p.eyesClosedSec>0?'Ojos cerrados '+p.eyesClosedSec.toFixed(1)+' s':'Ojos abiertos')+' · '+p.blinkRate+' parp./min de '+p.blinkMs+' ms · PERCLOS '+p.perclos+' % · '+p.yawns5m+' bostezos · '+p.nods5m+' cabezadas'+(f&&f.valid<.6?' · mirando fuera de la pantalla, se descartan esos fotogramas':'');
+  const a=ses.agg;if(p.distanceCm!=null){a.d+=p.distanceCm;a.dn++}if(p.lightEstimate!=null&&m.present){a.l+=p.lightEstimate;a.ln++}if(p.postureScore!=null){a.p+=p.postureScore;a.pn++}if(p.fatigueScore!=null){a.f+=p.fatigueScore;a.fn++}
+  const front=hi?hi.k==='front'||hi.k==='down':null;if(hi){a.hn++;if(front)a.front++;if(hi.bad)a.turned++}
+  minute(p,front);
+  if(ses.sec%10===0)persist(false);
+  last={p,f,why,away,now,hi,hc:{y:hcy,p:hcp}};
+  render();
 }
-const watch=(k,now)=>RS[k].since!=null&&!(now-(RS[k].last||0)<S().persist*1e3)?' · '+Math.min(S().persist,Math.round((now-RS[k].since)/1e3))+'/'+S().persist+' s':'';
-const clk=sec=>sec<3600?mmss(Math.round(sec)):Math.floor(sec/3600)+':'+mmss(Math.round(sec%3600));
-function renderLive(p,now,away,f,why){
-  const s=S(),set=(id,v,sub,bad)=>{$('#v-'+id).textContent=v;$('#s-'+id).textContent=sub;$('#k-'+id).classList.toggle('bad',!!bad)};
-  set('dist',p.distanceCm==null?'–':Math.round(p.distanceCm)+' cm',(p.distanceCm==null?'Sin cara detectada':'Umbral '+s.minDist+' cm')+watch('dist',now),p.distanceCm!=null&&p.distanceCm<s.minDist);
-  set('light',p.lightEstimate==null?'–':p.lightEstimate,'Índice 0–100 · mín. '+s.minLight+watch('light',now),p.lightEstimate!=null&&p.lightEstimate<s.minLight);
-  set('post',p.postureScore==null?'–':p.postureScore>=s.posMin?'Correcta':'Revisar',(p.postureScore==null?'Sin datos':'Puntuación '+p.postureScore)+watch('post',now),p.postureScore!=null&&p.postureScore<s.posMin);
-  $('#v-pomo').textContent=mmss(ses.left);$('#s-pomo').textContent=(ses.phase==='work'?'Trabajo':'Descanso')+' · sesión '+dur(ses.sec);
-  set('pres',clk(ses.pres),away?'Fuera del escritorio desde hace '+dur((now-ses.awaySince)/1e3):'Presente · '+Math.round(ses.pres/Math.max(1,ses.sec)*100)+' % de la sesión'+(ses.away?' · fuera '+dur(ses.away):''),away);
-  let fv='–',fs='Sin datos de ojos',fb=false,sc=0;
-  if(f&&f.calib){fv='Calibrando';fs='Mira a la pantalla con normalidad · '+f.calib+' s'}
-  else if(p.fatigueScore!=null){sc=p.fatigueScore;
-    fv=p.eyesClosedSec>=s.sleepSec?'¡Despierta!':sc<30?'Atento':sc<50?'Algo cansado':sc<70?'Cansado':'Muy cansado';fb=p.eyesClosedSec>=s.sleepSec||sc>=s.fatMax;
-    fs='Puntuación '+sc+' de 100'+(why.length?' · '+why.join(', '):' · sin señales');
-  }else if(st.source==='esp')fs='Los sensores del ESP32 no ven los ojos';
-  const bar=$('#fat-bar');bar.style.width=sc+'%';bar.style.background=sc>=s.fatMax?'var(--red)':sc>=30?'var(--orange)':'var(--teal)';
-  set('fat',fv,fs,fb);
+
+/* ---------- pintar «Ahora» ---------- */
+function compass(y,p,r,state){
+  const cx=26+cl1((y||0)/45)*-16,cy=26+cl1((p||0)/45)*16,col=state==='ok'?'var(--teal)':state==='off'?'var(--line)':'var(--amber)';
+  return'<svg class="compass" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23" fill="var(--soft)" stroke="var(--line)"/><circle cx="26" cy="26" r="'+(S().headMax/45*16).toFixed(1)+'" fill="none" stroke="var(--line)" stroke-dasharray="3 3"/><line x1="26" y1="4" x2="26" y2="48" stroke="var(--line)"/><line x1="4" y1="26" x2="48" y2="26" stroke="var(--line)"/>'
+    +(y==null?'':'<g transform="rotate('+(-(r||0)).toFixed(0)+' '+cx.toFixed(1)+' '+cy.toFixed(1)+')"><ellipse cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" rx="7" ry="8.5" fill="'+col+'"/><line x1="'+(cx-4).toFixed(1)+'" x2="'+(cx+4).toFixed(1)+'" y1="'+(cy-2).toFixed(1)+'" y2="'+(cy-2).toFixed(1)+'" stroke="var(--card)" stroke-width="1.6"/></g>')+'</svg>';
+}
+function checks(){
+  const s=S(),L=last,now=Date.now();
+  const base=(k,name,icon,help)=>({k,name,icon,help,state:'off',pill:'Sin datos',v:'–',h:'',bar:null});
+  const out=[base('dist','Distancia','dist','Medimos la separación entre tus pupilas: cuanto más grandes se ven, más cerca estás. Calibrar con un metro la hace más exacta.'),
+    base('light','Luz','light','Es el brillo medio de la imagen de la cámara, de 0 a 100. No son lux: la cámara se ajusta sola a la luz.'),
+    base('post','Postura','post','Comparamos la posición de tu cabeza con la que tenías al calibrar: si baja, se adelanta o se inclina, la postura empeora.'),
+    base('head','Cabeza','head','Calculamos hacia dónde apunta tu cara: giro a izquierda o derecha, mirar arriba o abajo y ladeo. Avisamos si la mantienes girada más de '+s.headMax+'° un rato, porque fuerza el cuello.'),
+    base('fatigue','Cansancio','eye','Aprendemos cómo son tus ojos abiertos y vigilamos párpados pesados, parpadeos lentos, bostezos y cabezadas.')];
+  out[3].viz=compass(null,null,null,'off');
+  if(!ses||!L)return out;
+  const p=L.p,w=k=>{const x=pending(k,now);return x!=null?' Avisamos en '+x+' s.':''};
+  if(p.distanceCm!=null){const ok=p.distanceCm>=s.minDist;Object.assign(out[0],{state:ok?'ok':'warn',pill:ok?'Bien':'Corrige',v:Math.round(p.distanceCm)+' cm',h:(ok?'Buena distancia.':'Demasiado cerca: ideal más de '+s.minDist+' cm.')+w('dist'),bar:cl((p.distanceCm-30)/60)})}
+  else if(L.away)out[0].h='No te vemos.';
+  if(p.lightEstimate!=null){const lt=p.lightEstimate,ok=lt>=s.minLight;Object.assign(out[1],{state:ok?'ok':'warn',pill:ok?'Bien':'Corrige',v:lt<s.minLight?'Poca luz':lt<s.minLight+20?'Luz justa':'Buena luz',h:'Nivel '+lt+' de 100.'+w('light'),bar:lt/100})}
+  if(p.postureScore!=null){const ok=p.postureScore>=s.posMin;Object.assign(out[2],{state:ok?'ok':'warn',pill:ok?'Bien':'Corrige',v:ok?'Espalda recta':'Te encorvas',h:(ok?'Cabeza y hombros en su sitio.':'Endereza la espalda y sube la cabeza.')+w('post'),bar:p.postureScore/100})}
+  if(L.hi){const hi=L.hi,st2=hi.bad?'warn':'ok';Object.assign(out[3],{state:st2,pill:hi.bad?'Corrige':hi.k==='front'?'Bien':'Atención',v:hi.v,h:hi.h+w('head'),viz:compass(p.headYawDeg,p.headPitchDeg,p.headRollDeg,st2)});if(hi.k!=='front'&&!hi.bad)out[3].state='ok'}
+  else if(st.source==='esp')out[3].h='Los sensores no pueden ver tu cabeza.';
+  if(L.f&&L.f.calib)Object.assign(out[4],{state:'off',pill:'Aprendiendo',v:'Calibrando',h:'Mira a la pantalla con normalidad '+L.f.calib+' s.'});
+  else if(p.fatigueScore!=null){const sc=p.fatigueScore,sl=p.eyesClosedSec>=s.sleepSec;
+    Object.assign(out[4],{state:sl||sc>=s.fatMax?'bad':sc>=30?'warn':'ok',pill:sl?'¡Alerta!':sc>=s.fatMax?'Corrige':sc>=30?'Atención':'Bien',v:sl?'¡Despierta!':sc<30?'Despierto':sc<50?'Algo cansado':sc<70?'Cansado':'Muy cansado',
+      h:L.why.length?'Por '+L.why.join(' y ')+'.':'Sin señales de cansancio.',bar:1-sc/100})}
+  else if(st.source==='esp')out[4].h='Los sensores no pueden ver tus ojos.';
+  return out;
+}
+function overall(cs){
+  const s=S(),L=last;
+  if(!ses)return{tone:'idle',i:'play',t:'Listo para empezar',d:'Pulsa «Empezar sesión» y trabaja con normalidad. Fokus te avisará solo cuando algo necesite tu atención.'};
+  if(ses.paused)return{tone:'idle',i:'pause',t:'Sesión en pausa',d:'No medimos ni avisamos. Pulsa «Seguir» cuando vuelvas.'};
+  if(!L)return{tone:'idle',i:'play',t:'Empezando…',d:'En un segundo verás cómo vas.'};
+  if(L.away)return{tone:'idle',i:'away',t:'No estás en tu sitio',d:'Contamos este rato como pausa. Al volver seguimos donde lo dejaste.'};
+  if(L.p.eyesClosedSec>=s.sleepSec)return{tone:'bad',i:'moon',t:T.sleep.m,d:T.sleep.r};
+  if(ses.phase==='break')return{tone:'info',i:'clock',t:'Estás en tu descanso',d:'Aléjate de la pantalla y mueve el cuerpo. Te avisamos cuando toque volver.'};
+  const bad=['fatigue','post','head','dist','light'].map(k=>cs.find(c=>c.k===k)).filter(c=>c.state==='warn'||c.state==='bad');
+  if(bad.length){const c=bad[0],k=c.k,others=bad.slice(1).map(x=>x.name.toLowerCase());
+    return{tone:c.state==='bad'||RS[k]&&RS[k].last&&Date.now()-RS[k].last<6e4?'bad':'warn',i:T[k].i==='eye'?'eye':'alert',t:k==='head'&&L.hi&&L.hi.k==='tilt'?'Tienes la cabeza ladeada':T[k].m,d:(k==='head'&&L.hi&&L.hi.k==='tilt'?'Endereza el cuello y mira la pantalla de frente.':T[k].r)+(others.length?' También revisa: '+others.join(' y ')+'.':'')}}
+  const calib=L.f&&L.f.calib;
+  return{tone:'ok',i:'check',t:'Todo en orden',d:'Buena distancia, buena luz, buena postura y la cabeza de frente. Sigue así.'+(calib?' Estamos aprendiendo cómo son tus ojos ('+L.f.calib+' s).':'')};
+}
+function render(){
+  const cs=checks(),o=overall(cs),h=$('#hero');
+  h.className='card hero t-'+o.tone;$('#hero-ico').innerHTML=ico(o.i);$('#hero-t').textContent=o.t;$('#hero-d').textContent=o.d;
+  const meta=[];
+  if(ses){meta.push('<span>'+ico('clock')+' Sesión de '+dur(ses.sec)+'</span>');meta.push('<span>En tu sitio el '+Math.round(ses.pres/Math.max(1,ses.sec)*100)+' % del tiempo</span>');
+    meta.push(st.source==='cam'?'<span><i></i> Cámara activa · nada sale de tu equipo</span>':'<span>'+esc(SRC[st.source].t)+'</span>');
+    if(dndUntil>Date.now())meta.push('<span>Avisos silenciados hasta las '+hm(dndUntil)+'</span>')}
+  $('#hero-m').innerHTML=meta.join('');
+  $('#tiles').innerHTML=cs.map(c=>'<div class="card tile"><div class="top">'+ico(c.icon)+esc(c.name)+'<span class="pill '+c.state+'">'+esc(c.pill)+'</span></div><div class="vrow"><div class="v">'+esc(c.v)+'</div>'+(c.viz||'')+'</div><div class="h">'+esc(c.h)+'</div>'
+    +(c.viz?'':c.bar!=null?'<div class="bar"><i style="width:'+Math.round(c.bar*100)+'%;background:var(--'+(c.state==='ok'?'teal':c.state==='bad'?'red':'amber')+')"></i></div>':'<div class="bar"></div>')
+    +'<details><summary>¿Cómo se mide?</summary><p>'+esc(c.help)+'</p></details></div>').join('');
+  const L=last;
+  $('#angles').innerHTML=[['Giro',L&&L.p.headYawDeg!=null?Math.abs(L.p.headYawDeg)+'° '+(L.p.headYawDeg>0?'izq.':L.p.headYawDeg<0?'der.':''):'–'],['Arriba / abajo',L&&L.p.headPitchDeg!=null?Math.abs(L.p.headPitchDeg)+'° '+(L.p.headPitchDeg>0?'abajo':L.p.headPitchDeg<0?'arriba':''):'–'],['Ladeo',L&&L.p.headRollDeg!=null?Math.abs(L.p.headRollDeg)+'°':'–'],
+    ['A la cámara',L&&L.p.headToCameraDeg!=null?L.p.headToCameraDeg+'°':'–']].slice(0,3).concat([]).map(([a,b])=>'<div><small>'+a+'</small><b>'+b+'</b></div>').join('')
+    +(L&&L.p.headToCameraDeg!=null?'<div style="grid-column:1/-1"><small>Ángulo de tu cara respecto a la cámara</small><b>'+L.p.headToCameraDeg+'°</b> <span class="muted">(giro '+Math.round(L.hc.y)+'°'+(L.hc.p!=null?', inclinación '+Math.round(L.hc.p)+'°':'')+')</span></div>':'');
+  renderPomo();draw();setButtons();
+}
+function renderPomo(){
+  const s=S(),tot=ses?(ses.phase==='work'?s.pomo:s.brk)*60:s.pomo*60,left=ses?ses.left:tot;
+  $('#ring').style.strokeDashoffset=(276.5*(1-left/tot)).toFixed(1);$('#ring').style.stroke=ses&&ses.phase==='break'?'var(--violet)':'var(--teal)';
+  $('#p-time').textContent=mmss(left);$('#p-phase').textContent=ses&&ses.phase==='break'?'Descanso':'Concentración';
+  $('#p-next').textContent=!ses?'Cuando empieces, te diremos cuándo toca descansar ('+s.pomo+' min de concentración y '+s.brk+' de descanso).':ses.phase==='work'?'Próximo descanso a las '+hm(Date.now()+left*1e3)+'.':'Vuelta a la concentración a las '+hm(Date.now()+left*1e3)+'.';
+  const b=$('#p-skip');b.disabled=!ses;b.textContent=ses&&ses.phase==='break'?'Volver ya':'Descansar ahora';
 }
 function renderAlerts(){
-  const a=ses?ses.alerts.slice(0,6):[];
-  $('#alerts').innerHTML=a.length?a.map(x=>'<li class="'+x.k+'"><b>'+T[x.k].m+'<time>'+hm(x.t)+'</time></b>'+T[x.k].r+(x.demo?' <span class="tag">ejemplo</span>':'')+'</li>').join(''):'<li class="brk">Sin alertas en esta sesión.</li>';
+  const now=Date.now(),a=ses?ses.alerts.filter(x=>!x.ack).slice(0,5):[];
+  $('#alerts').innerHTML=a.length?a.map((x,i)=>'<li style="--c:'+T[x.k].c+'"><span class="dot">'+ico(T[x.k].i)+'</span><b>'+esc(T[x.k].m)+'<time>'+hm(x.t)+'</time></b><p>'+esc(T[x.k].r)+'</p>'
+    +'<div class="acts"><button class="btn sm" data-ack="'+i+'">Entendido</button>'+(x.k!=='sleep'&&x.k!=='brk'?'<button class="btn ghost sm" data-mute="'+x.k+'">'+((mute[x.k]||0)>now?'Silenciado hasta las '+hm(mute[x.k]):'Silenciar 15 min')+'</button>':'')+'</div></li>').join('')
+    :'<li style="background:none;border:0;padding:0;display:block"><div class="empty">'+ico('check')+(ses?'Nada que atender. Te avisaremos si algo cambia.':'Aquí verás los avisos de la sesión.')+'</div></li>';
+  $('#dnd').textContent=dndUntil>now?'Reactivar avisos':'No molestar 30 min';
 }
+$('#alerts').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!ses)return;
+  if(b.dataset.ack!=null){const list=ses.alerts.filter(x=>!x.ack);if(list[+b.dataset.ack])list[+b.dataset.ack].ack=true}
+  if(b.dataset.mute){mute[b.dataset.mute]=Date.now()+15*6e4;toast('Aviso silenciado',T[b.dataset.mute].n+': no te avisaremos hasta las '+hm(mute[b.dataset.mute])+'.','var(--teal)')}
+  renderAlerts()});
+$('#dnd').onclick=()=>{const now=Date.now();if(dndUntil>now){dndUntil=0;toast('Avisos activados','Volvemos a avisarte con normalidad.','var(--teal)')}else{dndUntil=now+30*6e4;toast('No molestar','Hasta las '+hm(dndUntil)+' solo te avisaremos si parece que te duermes.','var(--teal)')}renderAlerts();render()};
+$('#p-skip').onclick=()=>{if(!ses)return;if(ses.phase==='work'){ses.phase='break';ses.left=S().brk*60;toast('Descanso','Buen momento para levantarte. Volvemos en '+S().brk+' min.','var(--violet)')}else{ses.phase='work';ses.left=S().pomo*60}render()};
+
 const chartSvg=$('#chart svg');
 function draw(){
   const W=chartSvg.clientWidth,H=chartSvg.clientHeight;if(!W||!H)return;
-  const m={l:44,r:14,t:12,b:26},lo=20,hi=110,N=180,s=ses?ses.series:[],off=N-s.length,th=S().minDist;
+  const m={l:40,r:12,t:14,b:24},lo=20,hi=110,N=180,s=ses?ses.series:[],off=N-s.length,th=S().minDist;
   const x=i=>m.l+(W-m.l-m.r)*(i+off)/(N-1),y=v=>m.t+(H-m.t-m.b)*(1-(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo));
   let g='<rect x="'+m.l+'" y="'+y(th)+'" width="'+(W-m.l-m.r)+'" height="'+(y(lo)-y(th))+'" fill="var(--redbg)"/>';
   [40,60,80,100].forEach(v=>{g+='<line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--line)"/><text x="'+(m.l-8)+'" y="'+(y(v)+4)+'" text-anchor="end">'+v+'</text>'});
-  g+='<line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+y(th)+'" y2="'+y(th)+'" stroke="var(--orange)" stroke-width="2" stroke-dasharray="6 5"/>';
-  g+='<text x="'+(m.l+8)+'" y="'+(y(th)-8)+'" text-anchor="start" style="fill:var(--orange);font-weight:700">Umbral '+th+' cm</text>';
+  g+='<line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+y(th)+'" y2="'+y(th)+'" stroke="var(--amber)" stroke-width="2" stroke-dasharray="6 5"/><text x="'+(m.l+8)+'" y="'+(y(th)-8)+'" style="fill:var(--amber);font-weight:700">Mínimo '+th+' cm</text>';
   let d='',pen=false;s.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);pen=true});
   g+='<path d="'+d+'" fill="none" stroke="var(--teal)" stroke-width="2.5" stroke-linejoin="round"/>';
-  const lv=[...s].reverse().find(v=>v!=null);if(lv!=null)g+='<circle cx="'+x(s.length-1)+'" cy="'+y(lv)+'" r="5" fill="var(--teal)" stroke="var(--card)" stroke-width="2"/>';
-  g+='<text x="'+m.l+'" y="'+(H-6)+'">'+(W<520?'−3 min':'hace 3 min')+'</text><text x="'+(W-m.r)+'" y="'+(H-6)+'" text-anchor="end">ahora</text>';
+  g+='<text x="'+m.l+'" y="'+(H-6)+'">hace 3 min</text><text x="'+(W-m.r)+'" y="'+(H-6)+'" text-anchor="end">ahora</text>';
   chartSvg.innerHTML=g;
 }
-const chartRO=new ResizeObserver(draw);chartRO.observe(chartSvg);
+new ResizeObserver(draw).observe(chartSvg);
 
-/* ---------- controles de sesión ---------- */
-function setState(away){
-  const on=!!ses;$('#toggle').textContent=on?'Finalizar sesión':'Iniciar sesión de trabajo';$('#toggle').classList.toggle('pri',!on);$('#pause').hidden=!on;
-  $('#pause').textContent=on&&ses.paused?'Reanudar':'Pausar';
-  const c=$('#state');c.className='chip'+(on?(ses.paused||away?' warn':''):' off');
-  c.textContent=on?(ses.paused?'En pausa':away?'Fuera del escritorio':(ses.demo?'Sesión en curso · demostración':'Sesión en curso')):'Sin sesión';
-  $('#src-title').textContent=SRC[st.source].t;$('#cam-box').hidden=st.source!=='cam';$('#sim-box').hidden=st.source==='cam';
+/* ---------- sesión: botones ---------- */
+function setButtons(){
+  const on=!!ses;$('#toggle').textContent=on?'Terminar sesión':'Empezar sesión';$('#toggle').classList.toggle('pri',!on);
+  $('#pause').hidden=!on;$('#pause').textContent=on&&ses.paused?'Seguir':'Pausar';
+  $('#demo').hidden=st.source==='cam';$('#camcard').hidden=st.source!=='cam';
+  $('#demo-note').textContent=st.source==='esp'?'Estás usando los sensores ESP32 simulados. Mueve los controles para probar distancia, luz y postura.':'Simula situaciones y mira cómo responde Fokus. Los avisos saltan cuando el problema dura unos segundos.';
 }
-async function begin(demo){
-  if(st.source==='cam'){try{await startCam()}catch(e){toast('No se pudo usar la cámara','Esta vista bloquea la cámara o se denegó el permiso. Se pasa a simulación; abre el archivo local para usar la webcam.');st.source='sim';save();syncCfg()}}
-  newSes(demo);for(const k in ema)ema[k]=null;clearInterval(clock);clock=setInterval(tick,1000);setState();renderAlerts();tick();
+async function begin(){
+  if(st.source==='cam'){placeVideo($('#camslot'));try{await startCam()}catch(e){toast('No podemos usar la cámara',(e&&e.name==='NotAllowedError'?'Has denegado el permiso. ':'')+'Seguimos en modo demostración. Si estás en la vista de claude.ai, abre el archivo en tu navegador para usar la cámara.','var(--red)');st.source='sim';save();syncSettings()}}
+  newSes();for(const k in ema)ema[k]=null;last=null;clearInterval(clock);clock=setInterval(tick,1000);renderAlerts();render();tick();
 }
 function end(){
   clearInterval(clock);stopCam();
-  if(ses&&ses.sec>=5){st.history.push({start:ses.start,sec:ses.sec,src:ses.src,counts:ses.counts,fav:ses.n?Math.round(ses.fav/ses.n*100):null,pres:ses.pres,sample:!!ses.demo});save();toast('Sesión guardada',dur(ses.sec)+' · '+Object.values(ses.counts).reduce((a,b)=>a+b,0)+' alertas')}
-  ses=null;setState();renderAlerts();draw();renderStats();
+  if(ses){if(ses.mb&&ses.mb.c>=10){ses.mb.t=ses.mb.t-6e4;minute(last?last.p:{present:false},null)}
+    if(ses.sec>=5){persist(true);toast('Sesión guardada',dur(ses.sec)+' · '+total(ses.counts)+' avisos. Tienes el resumen en «Mi semana».','var(--teal)')}}
+  ses=null;last=null;renderAlerts();render();renderWeek();
 }
-$('#toggle').onclick=()=>ses?end():begin(false);
-$('#pause').onclick=()=>{if(!ses)return;ses.paused=!ses.paused;setState()};
-[['sd','d','od',' cm'],['sl','l','ol',''],['sp','p','op','']].forEach(([id,k,o,u])=>{const el=$('#'+id);el.oninput=()=>{sim[k]=+el.value;$('#'+o).textContent=el.value+u}});
-document.querySelectorAll('.pre button').forEach(b=>b.onclick=()=>{
-  if(b.dataset.s){const k=b.dataset.s;if(k==='away')sim.away=!sim.away;else if(k==='sleep')sim.sleep=sim.sleep?null:Date.now();else if(k==='drowsy')sim.drowsy=!sim.drowsy;else if(k==='nod')sim.nods.push(Date.now());else sim.yawns.push(Date.now());
-    b.setAttribute('aria-pressed',k==='away'?sim.away:k==='sleep'?!!sim.sleep:k==='drowsy'?sim.drowsy:'false');return}
-  document.querySelectorAll('.pre [data-s]').forEach(x=>x.setAttribute('aria-pressed','false'));if(b.textContent==='Correcto'){sim.away=false;sim.sleep=null;sim.drowsy=false;sim.yawns=[];sim.nods=[]}
-  const [d,l,p]=b.dataset.p.split(',').map(Number);Object.assign(sim,{d,l,p});[['sd',d,'od',' cm'],['sl',l,'ol',''],['sp',p,'op','']].forEach(([id,v,o,u])=>{$('#'+id).value=v;$('#'+o).textContent=v+u})});
+$('#toggle').onclick=()=>ses?end():begin();
+$('#pause').onclick=()=>{if(!ses)return;ses.paused=!ses.paused;render()};
 
-/* ---------- configuración ---------- */
-const F=[['minDist','Distancia mínima','cm a la pantalla',30,120],['minLight','Luz mínima','índice estimado 0–100',0,100],['posMin','Postura mínima','puntuación 0–100',0,100],['pomo','Pomodoro','minutos de trabajo',1,90],['brk','Descanso','minutos',1,30],['persist','Persistencia','segundos antes de avisar',1,60],['cooldown','Enfriamiento','segundos entre avisos del mismo tipo',5,600],['sleepSec','Ojos cerrados','segundos seguidos para la alerta de sueño',1,10],['fatMax','Cansancio máximo','puntuación 0–100 que dispara el aviso tras 20 s',20,100],['awaySec','Ausencia','segundos sin cara para marcarte fuera',5,300],['alerts','Avisos en pantalla','',0,0],['sound','Sonido de alertas','',0,0]];
-$('#fields').innerHTML=F.map(([k,t,s,a,b])=>'<div class="f"><div><b>'+t+'</b>'+(s?'<span>'+s+'</span>':'')+'</div>'+(typeof DEF[k]==='boolean'?'<input type="checkbox" id="c-'+k+'" aria-label="'+t+'">':'<input type="number" id="c-'+k+'" min="'+a+'" max="'+b+'" aria-label="'+t+'">')+'</div>').join('');
-function syncCfg(){
-  F.forEach(([k])=>{const el=$('#c-'+k);if(el.type==='checkbox')el.checked=S()[k];else el.value=S()[k]});
-  document.querySelectorAll('input[name=src]').forEach(r=>r.checked=r.value===st.source);
-  $('#calst').textContent=st.cal?'Calibrada a '+st.cal.dist+' cm · '+hm(st.cal.at):'Sin calibrar';$('#calst').className='chip'+(st.cal?'':' off');
-  setState();
+/* ---------- modo demostración ---------- */
+const SCEN=[['ok','Todo bien',()=>{Object.assign(sim,{d:64,l:58,p:86,yaw:0,roll:0,away:false,sleep:null,drowsy:false,yawns:[],nods:[]});syncSliders()}],
+  ['near','Muy cerca',()=>{sim.d=42;syncSliders()}],['dark','Poca luz',()=>{sim.l=18;syncSliders()}],['slouch','Encorvado',()=>{sim.p=40;syncSliders()}],
+  ['side','Miro a un lado',()=>{sim.yaw=sim.yaw>20?0:35;syncSliders()}],['tilt','Cabeza ladeada',()=>{sim.roll=sim.roll>10?0:20;syncSliders()}],
+  ['away','Me levanto',null,'away'],['drowsy','Con sueño',null,'drowsy'],['sleep','Cierro los ojos',null,'sleep'],['yawn','Bostezo',()=>sim.yawns.push(Date.now())],['nod','Cabezada',()=>sim.nods.push(Date.now())]];
+$('#chips').innerHTML=SCEN.map(([k,n,,t])=>'<button class="chip" data-k="'+k+'"'+(t?' aria-pressed="false"':'')+'>'+n+'</button>').join('');
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const sc=SCEN.find(x=>x[0]===b.dataset.k);
+  if(sc[3]){const k=sc[3];if(k==='away')sim.away=!sim.away;else if(k==='drowsy')sim.drowsy=!sim.drowsy;else sim.sleep=sim.sleep?null:Date.now();b.setAttribute('aria-pressed',k==='away'?sim.away:k==='drowsy'?sim.drowsy:!!sim.sleep)}
+  else{sc[2]();if(sc[0]==='ok')document.querySelectorAll('#chips [aria-pressed]').forEach(x=>x.setAttribute('aria-pressed','false'))}
+  if(!ses)toast('Empieza una sesión','Pulsa «Empezar sesión» para ver cómo responde Fokus.','var(--teal)')});
+const SL=[['sd','d','od',' cm'],['sl','l','ol',''],['sp','p','op',''],['sy','yaw','oy','°'],['sr','roll','or','°']];
+function syncSliders(){SL.forEach(([id,k,o,u])=>{$('#'+id).value=Math.round(sim[k]);$('#'+o).textContent=Math.round(sim[k])+u})}
+SL.forEach(([id,k,o,u])=>{const el=$('#'+id);el.oninput=()=>{sim[k]=+el.value;$('#'+o).textContent=el.value+u}});
+
+/* ---------- asistente de configuración ---------- */
+let wz={step:0,choice:null,count:0},wzTimer=0;
+const WSTEPS=4;
+function watchWiz(){clearInterval(wzTimer);wzTimer=setInterval(()=>{if($('#wiz').hidden||wz.step!==2){clearInterval(wzTimer);return}if(!wz.count)renderWiz()},700)}
+function openWiz(step=0){wz={step,choice:st.source==='cam'?'cam':null,count:0};$('#wiz').hidden=false;renderWiz();setTimeout(()=>{const b=$('#wz-body button');if(b)b.focus()},30)}
+function closeWiz(){$('#wiz').hidden=true;if(!ses&&cam.on)stopCam();if(ses&&st.source==='cam')placeVideo($('#camslot'));st.welcomed=true;save();$('#welcome').hidden=true}
+function renderWiz(){
+  $('#wz-steps').innerHTML=Array.from({length:WSTEPS},(_,i)=>'<i class="'+(i<=wz.step?'on':'')+'"></i>').join('');
+  const b=$('#wz-body');
+  if(wz.step===0)b.innerHTML='<h2 id="wz-t">Trabaja mejor frente a la pantalla</h2><p class="lead">Fokus vigila cinco hábitos mientras trabajas y solo te avisa cuando hace falta.</p>'
+    +'<div class="feat">'+[['dist','Distancia','Que no te acerques demasiado.'],['light','Luz','Que no fuerces la vista.'],['post','Postura','Que no te encorves.'],['head','Cabeza','Que no la tengas girada o ladeada.'],['eye','Cansancio','Que pares si te cuesta seguir.'],['clock','Pausas','Que descanses a tiempo.']].map(([i,t,d])=>'<div>'+ico(i)+'<span><b>'+t+'</b><span>'+d+'</span></span></div>').join('')+'</div>'
+    +'<div class="note">'+ico('lock')+'<span>La cámara se analiza en tu equipo. No se graba ni se envía ninguna imagen.</span></div>'
+    +'<div class="acts"><button class="btn ghost" data-a="close">Ahora no</button><button class="btn pri" data-a="next">Empezar</button></div>';
+  if(wz.step===1)b.innerHTML='<h2 id="wz-t">¿Cómo quieres usar Fokus?</h2><p class="lead">Puedes cambiarlo después en Ajustes.</p><div class="opts" role="radiogroup" style="grid-template-columns:minmax(0,1fr)">'
+    +['cam','sim'].map(k=>'<button class="opt" role="radio" aria-checked="'+(wz.choice===k)+'" data-c="'+k+'">'+ico(SRC[k].i)+'<span><b>'+SRC[k].t+'</b><span>'+SRC[k].d+'</span></span></button>').join('')+'</div>'
+    +'<div class="acts"><button class="btn ghost" data-a="back">Atrás</button><button class="btn pri" data-a="choose"'+(wz.choice?'':' disabled')+'>Continuar</button></div>';
+  if(wz.step===2){const r=cam.last,face=!!(r&&r.face),light=!!(r&&r.light>=S().minLight),front=!!(r&&r.geo&&Math.abs(r.geo.off)<.25);
+    b.innerHTML='<h2 id="wz-t">Vamos a conocerte</h2><p class="lead">Siéntate como te sientas para trabajar bien: espalda apoyada, la pantalla a la altura de los ojos y mirándola de frente.</p>'
+      +(cam.err?'<div class="note" style="background:var(--redbg)">'+ico('alert')+'<span>'+esc(cam.err)+'</span></div><div class="acts"><button class="btn ghost" data-a="back">Atrás</button><button class="btn pri" data-a="demo">Usar el modo demostración</button></div>'
+      :'<div id="wz-cam"></div><ul class="checks"><li class="'+(cam.on?'ok':'')+'"><i>'+(cam.on?'✓':'1')+'</i>Cámara encendida</li><li class="'+(face?'ok':'')+'"><i>'+(face?'✓':'2')+'</i>'+(face?'Te vemos la cara':'Colócate frente a la cámara')+'</li><li class="'+(front?'ok':'')+'"><i>'+(front?'✓':'3')+'</i>'+(front?'Miras de frente':'Gira la cara hacia la pantalla')+'</li><li class="'+(light?'ok':'')+'"><i>'+(light?'✓':'4')+'</i>'+(light?'Hay luz suficiente':'Necesitamos un poco más de luz')+'</li></ul>'
+      +'<label for="wz-d"><b>¿A qué distancia estás de la pantalla?</b></label><div class="distin"><input id="wz-d" type="number" min="30" max="120" value="'+(wz.d||(st.cal?st.cal.dist:60))+'"> cm <span class="muted">Mídela con un metro. Si no tienes, deja 60: es lo habitual.</span></div>'
+      +(wz.count?'<div class="count" aria-live="assertive">'+wz.count+'</div><p class="muted" style="text-align:center">No te muevas…</p>':'')
+      +'<div class="acts"><button class="btn ghost" data-a="back">Atrás</button><button class="btn pri" data-a="cal"'+(face&&!wz.count?'':' disabled')+'>Calibrar</button></div>');
+    const di=$('#wz-d');if(di)di.oninput=()=>{wz.d=di.value};
+    if(!cam.err)placeVideo($('#wz-cam'))}
+  if(wz.step===3){const s=S();b.innerHTML='<h2 id="wz-t">Todo listo</h2><p class="lead">Mientras trabajas, te avisaremos cuando:</p><ul class="checks">'
+    +['Estés a menos de '+s.minDist+' cm de la pantalla','Haya poca luz','Te encorves durante un rato','Tengas la cabeza girada o ladeada un rato','Se te vea cansado o se te cierren los ojos','Toque descansar (cada '+s.pomo+' minutos)'].map(x=>'<li class="ok"><i>✓</i>'+x+'</li>').join('')+'</ul>'
+    +'<p class="muted">Todo lo que midas se guarda en «Mi semana». Puedes cambiar cuánto esperamos antes de avisar en Ajustes → Avisos.</p><div class="acts"><button class="btn ghost" data-a="close">Cerrar</button><button class="btn pri" data-a="start">Empezar mi primera sesión</button></div>'}
 }
-F.forEach(([k,,,a,b])=>{$('#c-'+k).onchange=e=>{const el=e.target;if(el.type==='checkbox')S()[k]=el.checked;else{let v=Math.round(+el.value);if(!isFinite(v))v=DEF[k];S()[k]=Math.max(a,Math.min(b,v));el.value=S()[k]}save();draw()}});
-document.querySelectorAll('input[name=src]').forEach(r=>r.onchange=()=>{const was=!!ses;if(was)end();st.source=r.value;save();setState();toast('Fuente cambiada',SRC[st.source].t+'. El contrato JSON y las reglas no cambian.')});
-$('#calib').onclick=()=>{
-  const r=cam.last;if(st.source!=='cam'||!cam.on||!r||!r.face){toast('No se puede calibrar','Elige Webcam, inicia una sesión y colócate frente a la cámara.');return}
-  const d=Math.max(30,Math.min(120,+$('#caldist').value||60));st.cal={dist:d,ipd:r.geo.ipd,base:r.geo,at:Date.now()};cam.base=r.geo;resetFat();save();syncCfg();camSt('Cámara activa · calibrada');toast('Calibración guardada','Referencia de distancia y postura a '+d+' cm. Los ojos se recalibran en los próximos 30 s.')};
-$('#reset').onclick=()=>{st.settings={...DEF};st.cal=null;save();syncCfg();draw();toast('Valores restablecidos','Umbrales por defecto y calibración borrada.')};
+$('#wiz').addEventListener('click',async e=>{
+  const c=e.target.closest('[data-c]');if(c){wz.choice=c.dataset.c;renderWiz();return}
+  const a=e.target.closest('[data-a]');if(!a||a.disabled)return;const act=a.dataset.a;
+  if(act==='close')closeWiz();
+  if(act==='next'){wz.step=1;renderWiz()}
+  if(act==='back'){wz.step=Math.max(0,wz.step-1);if(wz.step<2&&!ses&&cam.on)stopCam();renderWiz()}
+  if(act==='choose'){if(ses)end();st.source=wz.choice;save();syncSettings();
+    if(wz.choice==='cam'){wz.step=2;cam.err=null;renderWiz();try{await startCam()}catch(err){cam.err=(err&&err.name==='NotAllowedError'?'No tenemos permiso para usar la cámara. Actívalo en la barra del navegador y vuelve a intentarlo.':'No podemos usar la cámara aquí. En la vista de claude.ai está bloqueada: abre el archivo en tu navegador.')}
+      watchWiz();renderWiz()}
+    else{wz.step=3;renderWiz()}}
+  if(act==='demo'){st.source='sim';save();syncSettings();wz.step=3;renderWiz()}
+  if(act==='cal'){const d=Math.max(30,Math.min(120,+$('#wz-d').value||60));wz.d=d;wz.count=3;renderWiz();
+    const go=()=>{wz.count--;if(wz.count>0){renderWiz();setTimeout(go,1000);return}
+      const r=cam.last;if(r&&r.face){st.cal={dist:d,ipd:r.geo.ipd,base:r.geo,at:Date.now()};cam.base=r.geo;resetFat();save();syncSettings();toast('Calibración guardada','Ya sabemos cómo te sientas a '+d+' cm y cuál es tu posición «de frente».','var(--teal)');wz.step=3}else toast('No te vemos','Colócate frente a la cámara y vuelve a intentarlo.','var(--red)');renderWiz()};
+    setTimeout(go,1000)}
+  if(act==='start'){closeWiz();location.hash='#ahora';if(ses)end();begin()}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#wiz').hidden)closeWiz();if(!$('#confirm').hidden)$('#confirm').hidden=true}});
+$('#w-open').onclick=()=>openWiz(0);
+$('#w-skip').onclick=()=>{st.welcomed=true;save();$('#welcome').hidden=true};
+$('#recal').onclick=async()=>{wz={step:2,choice:'cam',count:0};$('#wiz').hidden=false;cam.err=null;renderWiz();if(!cam.on){try{await startCam()}catch(err){cam.err='No podemos usar la cámara aquí.'}}watchWiz();renderWiz()};
 
-/* ---------- estadísticas ---------- */
-function renderStats(){
+/* ---------- ajustes ---------- */
+const F=[['minDist','Distancia mínima','En centímetros. Por debajo te avisamos.',30,120],['minLight','Luz mínima','Nivel de 0 a 100 en la imagen de la cámara.',0,100],['posMin','Postura mínima','Puntuación de 0 a 100 respecto a tu calibración.',0,100],
+  ['headMax','Giro de cabeza máximo','Grados hacia un lado antes de avisar.',10,60],
+  ['persist','Espera antes de avisar','Segundos que debe durar un problema.',1,60],['cooldown','Tiempo entre avisos','Segundos mínimos entre dos avisos del mismo tipo.',5,600],['sleepSec','Ojos cerrados','Segundos seguidos para el aviso de sueño.',1,10],
+  ['fatMax','Nivel de cansancio para avisar','De 0 a 100. Más bajo, avisa antes.',20,100],['awaySec','Ausencia','Segundos sin verte para contar que te has ido.',5,300],['pomo','Concentración','Minutos de cada bloque.',1,120],['brk','Descanso','Minutos de cada pausa.',1,30]];
+$('#fields').innerHTML=F.map(([k,t,d,a,b])=>'<label class="f"><span><b>'+t+'</b><span>'+d+'</span></span><input type="number" id="c-'+k+'" min="'+a+'" max="'+b+'" step="'+(k==='sleepSec'?'0.5':'1')+'"></label>').join('');
+function syncSettings(){
+  const s=S();
+  $('#srcs').innerHTML=Object.keys(SRC).map(k=>'<button class="opt" role="radio" aria-checked="'+(st.source===k)+'" data-src="'+k+'">'+ico(SRC[k].i)+'<span><b>'+SRC[k].t+'</b><span>'+SRC[k].d+'</span></span></button>').join('');
+  $('#sens').innerHTML=Object.keys(SENS).map(k=>'<button role="radio" aria-checked="'+(s.sens===k)+'" data-sens="'+k+'">'+SENS[k].label+'</button>').join('')+(s.sens==='custom'?'<button role="radio" aria-checked="true" disabled>Personalizada</button>':'');
+  $('#sens-n').textContent=s.sens==='custom'?'Has cambiado valores en Opciones avanzadas.':SENS[s.sens].note;
+  $('#pomos').innerHTML=POMOS.map(([a,b])=>'<button role="radio" aria-checked="'+(s.pomo===a&&s.brk===b)+'" data-pomo="'+a+','+b+'">'+a+' + '+b+' min</button>').join('');
+  $('#c-alerts').checked=s.alerts;$('#c-sound').checked=s.sound;
+  F.forEach(([k])=>{$('#c-'+k).value=s[k]});
+  $('#cal-st').textContent=st.source!=='cam'?'La calibración solo hace falta con la cámara.':st.cal?'Calibrado a '+st.cal.dist+' cm el '+new Date(st.cal.at).toLocaleDateString('es-ES',{day:'numeric',month:'long'})+'.':'Aún sin calibrar.';
+  $('#cal-open').disabled=st.source!=='cam';
+  setButtons();
+}
+$('#srcs').addEventListener('click',e=>{const b=e.target.closest('[data-src]');if(!b||b.dataset.src===st.source)return;if(ses)end();st.source=b.dataset.src;save();syncSettings();toast('Listo',SRC[st.source].t+'. Empieza una sesión cuando quieras.','var(--teal)')});
+$('#sens').addEventListener('click',e=>{const b=e.target.closest('[data-sens]');if(!b)return;const k=b.dataset.sens,{label,note,...v}=SENS[k];Object.assign(S(),v,{sens:k});save();syncSettings()});
+$('#pomos').addEventListener('click',e=>{const b=e.target.closest('[data-pomo]');if(!b)return;const [a,c]=b.dataset.pomo.split(',').map(Number);Object.assign(S(),{pomo:a,brk:c});if(ses&&ses.phase==='work')ses.left=Math.min(ses.left,a*60);save();syncSettings();render()});
+$('#c-alerts').onchange=e=>{S().alerts=e.target.checked;save()};
+$('#c-sound').onchange=e=>{S().sound=e.target.checked;save()};
+F.forEach(([k,,,a,b])=>{$('#c-'+k).onchange=e=>{let v=+e.target.value;if(!isFinite(v))v=DEF[k];S()[k]=Math.max(a,Math.min(b,v));if(['persist','cooldown','sleepSec','fatMax'].includes(k))S().sens='custom';save();syncSettings();render()}});
+$('#cal-open').onclick=()=>{location.hash='#ahora';$('#recal').click()};
+$('#tour').onclick=()=>openWiz(0);
+$('#wipe').onclick=()=>{$('#confirm').hidden=false;$('#cf-no').focus()};
+$('#cf-no').onclick=()=>{$('#confirm').hidden=true};
+$('#cf-yes').onclick=()=>{st.history=[];save();$('#confirm').hidden=true;renderWeek();toast('Historial borrado','Empezamos de cero.','var(--teal)')};
+
+/* ---------- mi semana ---------- */
+const wavg=(h,k)=>{const v=h.filter(x=>x[k]!=null&&x.sec);const w=v.reduce((a,x)=>a+x.sec,0);return w?v.reduce((a,x)=>a+x[k]*x.sec,0)/w:null};
+function lineChart(svg,mins){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const m={l:34,r:10,t:10,b:22},n=mins.length;
+  if(n<2){svg.innerHTML='<text x="'+W/2+'" y="'+H/2+'" text-anchor="middle">Hace falta al menos 2 minutos de sesión para dibujarla.</text>';return}
+  const x=i=>m.l+(W-m.l-m.r)*i/(n-1),y=v=>m.t+(H-m.t-m.b)*(1-v/100);
+  let g='';[0,50,100].forEach(v=>{g+='<line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--line)"/><text x="'+(m.l-6)+'" y="'+(y(v)+4)+'" text-anchor="end">'+v+'</text>'});
+  [['p','var(--teal)'],['h','var(--navy)'],['f','var(--violet)']].forEach(([k,c])=>{let d='',pen=false;mins.forEach((r,i)=>{if(r[k]==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(r[k]).toFixed(1);pen=true});g+='<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="2.4" stroke-linejoin="round"/>'});
+  g+='<text x="'+m.l+'" y="'+(H-5)+'">'+hm(mins[0].t)+'</text><text x="'+(W-m.r)+'" y="'+(H-5)+'" text-anchor="end">'+hm(mins[n-1].t)+'</text>';
+  svg.innerHTML=g;
+}
+const lsvg=$('#lchart svg');let lastMins=[];
+new ResizeObserver(()=>lineChart(lsvg,lastMins)).observe(lsvg);
+function renderWeek(){
   const now=new Date(),d0=new Date(now.getFullYear(),now.getMonth(),now.getDate()-6).getTime();
   const h=st.history.filter(x=>x.start>=d0).sort((a,b)=>b.start-a.start);
-  const tot=h.reduce((a,x)=>a+x.sec,0),al=h.reduce((a,x)=>a+Object.values(x.counts).reduce((p,q)=>p+q,0),0);
-  const fv=h.filter(x=>x.fav!=null),fav=fv.length?Math.round(fv.reduce((a,x)=>a+x.fav*x.sec,0)/fv.reduce((a,x)=>a+x.sec,0)):null;
-  $('#st-time').textContent=tot?dur(tot):'0 min';const hp=h.filter(x=>x.pres!=null),ps=hp.reduce((a,x)=>a+x.sec,0);$('#st-ses').textContent=h.length+(h.length===1?' sesión':' sesiones')+(ps?' · en el escritorio '+Math.round(hp.reduce((a,x)=>a+x.pres,0)/ps*100)+' %':'');
-  $('#st-al').textContent=al;$('#st-alh').textContent=tot?(al/(tot/3600)).toFixed(1).replace('.',',')+' por hora':'–';
-  $('#st-pos').textContent=fav==null?'–':fav+' %';
-  const days=[...Array(7)].map((_,i)=>{const s=d0+i*day,e=s+day,c=Object.fromEntries(Object.keys(T).map(k=>[k,0]));h.filter(x=>x.start>=s&&x.start<e).forEach(x=>{for(const k in c)c[k]+=x.counts[k]||0});return{s,c,t:Object.values(c).reduce((a,b)=>a+b,0)}});
-  const mx=Math.max(4,...days.map(x=>x.t));
-  $('#bars').innerHTML=days.map(x=>'<div class="bar">'+Object.keys(T).map(k=>x.c[k]?'<i style="height:'+(x.c[k]/mx*85)+'%;background:'+T[k].c+'" title="'+T[k].n+': '+x.c[k]+'"></i>':'').join('')+'<em>'+x.t+'</em></div>').join('');
-  $('#days').innerHTML=days.map(x=>'<span>'+new Date(x.s).toLocaleDateString('es-ES',{weekday:'short'}).replace('.','')+'</span>').join('');
+  const tot=h.reduce((a,x)=>a+x.sec,0),al=h.reduce((a,x)=>a+total(x.counts),0);
+  const hp=h.filter(x=>x.pres!=null),ps=hp.reduce((a,x)=>a+x.sec,0),presPct=ps?Math.round(hp.reduce((a,x)=>a+x.pres,0)/ps*100):null;
+  const fav=wavg(h,'fav'),dist=wavg(h,'avgDist'),front=wavg(h,'front'),fatg=wavg(h,'avgFat');
+  const days=[...Array(7)].map((_,i)=>{const s=d0+i*day,e=s+day,c={};Object.keys(T).forEach(k=>c[k]=0);const hs=h.filter(x=>x.start>=s&&x.start<e);hs.forEach(x=>{for(const k in c)c[k]+=x.counts[k]||0});return{s,c,t:total(c),sec:hs.reduce((a,x)=>a+x.sec,0)}});
+  const by=Object.keys(T).filter(k=>k!=='brk').map(k=>[k,h.reduce((a,x)=>a+(x.counts[k]||0),0)]).sort((a,b)=>b[1]-a[1]);
+  const worst=by[0]&&by[0][1]?by[0]:null,wday=days.reduce((a,b)=>b.t>a.t?b:a,days[0]);
+  if(!h.length){$('#in-t').textContent='Aún no hay sesiones esta semana';$('#in-d').textContent='Empieza una sesión desde «Ahora»: se guarda sola cada 10 segundos y aquí verás tu resumen.'}
+  else{$('#in-t').textContent=worst?'Tu punto débil esta semana: '+T[worst[0]].n.toLowerCase()+' ('+worst[1]+(worst[1]===1?' aviso)':' avisos)'):'Semana impecable: ningún aviso de hábitos';
+    $('#in-d').textContent='Has trabajado '+dur(tot)+(presPct!=null?', el '+presPct+' % en tu sitio':'')+'. '+(wday.t?'El día con más avisos fue el '+new Date(wday.s).toLocaleDateString('es-ES',{weekday:'long'})+'.':'')}
+  $('#k-time').textContent=tot?dur(tot):'0 min';$('#k-time-s').textContent=h.length+(h.length===1?' sesión':' sesiones');
+  $('#k-rate').textContent=tot>=60?(al/(tot/3600)).toFixed(1).replace('.',','):'–';
+  $('#k-pos').textContent=fav==null?'–':Math.round(fav)+' %';
+  $('#k-dist').textContent=dist==null?'–':Math.round(dist)+' cm';$('#k-dist-s').textContent=dist==null?'Ideal: más de '+S().minDist+' cm':dist>=S().minDist?'Bien: más de '+S().minDist+' cm':'Por debajo de '+S().minDist+' cm';
+  $('#k-head').textContent=front==null?'–':Math.round(front)+' %';
+  $('#k-fat').textContent=fatg==null?'–':Math.round(fatg);
+  const lab=days.map((x,i)=>'<span class="'+(i===6?'today':'')+'">'+(i===6?'hoy':new Date(x.s).toLocaleDateString('es-ES',{weekday:'short'}).replace('.',''))+'</span>').join('');
+  const mx=Math.max(4,...days.map(x=>x.t)),ms=Math.max(1800,...days.map(x=>x.sec));
+  $('#bars').innerHTML=days.map(x=>'<div class="b" title="'+x.t+' avisos">'+Object.keys(T).map(k=>x.c[k]?'<i style="height:'+(x.c[k]/mx*85)+'%;background:'+T[k].c+'"></i>':'').join('')+'<em>'+x.t+'</em></div>').join('');
+  $('#tbars').innerHTML=days.map(x=>'<div class="b" title="'+dur(x.sec)+'">'+(x.sec?'<i style="height:'+(x.sec/ms*85)+'%;background:var(--teal)"></i>':'')+'<em>'+(x.sec?(x.sec>=3600?(x.sec/3600).toFixed(1).replace('.',',')+' h':Math.round(x.sec/60)+' m'):'0')+'</em></div>').join('');
+  $('#days').innerHTML=lab;$('#tdays').innerHTML=lab;
   $('#leg').innerHTML=Object.keys(T).map(k=>'<span><i style="background:'+T[k].c+'"></i>'+T[k].n+'</span>').join('');
-  const by=Object.keys(T).map(k=>[k,h.reduce((a,x)=>a+(x.counts[k]||0),0)]).sort((a,b)=>b[1]-a[1]);
-  $('#recs').innerHTML=h.length?by.filter(x=>x[1]).slice(0,3).map(([k,n])=>'<div><b>'+T[k].n+' · '+n+' alertas</b>'+T[k].r+'</div>').join('')||'<div>Sin alertas esta semana. Mantén los hábitos.</div>':'<div>Aún no hay sesiones. Inicia una desde el panel.</div>';
-  $('#rows').innerHTML=h.map(x=>{const n=Object.values(x.counts).reduce((a,b)=>a+b,0),dt=new Date(x.start);return'<tr><td data-l="Inicio">'+dt.toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})+' '+hm(x.start)+(x.sample?'<span class="tag">ejemplo</span>':'')+'</td><td data-l="Fuente">'+x.src+'</td><td class="n" data-l="Duración">'+dur(x.sec)+'</td><td class="n" data-l="Alertas">'+n+'</td><td class="n" data-l="Postura">'+(x.fav==null?'–':x.fav+' %')+'</td></tr>'}).join('')||'<tr><td colspan="5">Sin sesiones en los últimos 7 días.</td></tr>';
-  const hasS=st.history.some(x=>x.sample);$('#clrs').hidden=!hasS;$('#samplenote').hidden=!hasS;
+  const TIP={dist:'Aleja la pantalla o el portátil: con el brazo estirado deberías tocarla con la punta de los dedos.',light:'Trabaja con una luz encendida detrás o al lado de la pantalla, no a tu espalda.',post:'Sube la pantalla a la altura de los ojos y apoya los pies en el suelo.',head:'Coloca la pantalla justo delante de ti. Si usas dos monitores, el principal debe quedar centrado.',sleep:'Si te cuesta mantener los ojos abiertos, para: un descanso corto rinde más que forzarte.',fatigue:'Haz pausas cortas cada hora y bebe agua.'};
+  const tips=by.filter(x=>x[1]).slice(0,3);
+  $('#tips').innerHTML=tips.length?tips.map(([k,n])=>'<div><b>'+T[k].n+' · '+n+(n===1?' aviso':' avisos')+'</b><p>'+TIP[k]+'</p></div>').join(''):'<div><b>Sin nada que corregir</b><p>Mantén tus pausas: son lo que más ayuda a largo plazo.</p></div>';
+  const ls=st.history.filter(x=>!x.sample&&x.mins&&x.mins.length).sort((a,b)=>b.start-a.start)[0];
+  lastMins=ls?ls.mins:[];$('#last-s').textContent=ls?new Date(ls.start).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})+', '+hm(ls.start)+' · '+dur(ls.sec)+(ls.live?' · en curso':''):'Aquí verás tu última sesión cuando dure al menos 2 minutos.';
+  lineChart(lsvg,lastMins);
+  $('#rows').innerHTML=h.map(x=>'<tr><td>'+new Date(x.start).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})+' '+hm(x.start)+(x.sample?'<span class="tag2">ejemplo</span>':x.live?'<span class="tag2 live">en curso</span>':'')+'</td><td>'+(SRCN[x.src]||esc(x.src))+'</td><td class="n">'+dur(x.sec)+'</td><td class="n">'+total(x.counts)+'</td><td class="n">'+(x.fav==null?'–':x.fav+' %')+'</td><td class="n">'+(x.avgDist==null?'–':Math.round(x.avgDist)+' cm')+'</td><td class="n">'+(x.front==null?'–':x.front+' %')+'</td></tr>').join('')||'<tr><td colspan="7">Sin sesiones en los últimos 7 días.</td></tr>';
+  const hs=st.history.some(x=>x.sample);$('#clrs').hidden=!hs;$('#samplenote').hidden=!hs;
 }
-$('#clrs').onclick=()=>{st.history=st.history.filter(x=>!x.sample);save();renderStats()};
+$('#clrs').onclick=()=>{st.history=st.history.filter(x=>!x.sample);save();renderWeek()};
+$('#export').onclick=()=>{
+  const cols=['inicio','fuente','duracion_s','presente_s','avisos','distancia','luz','postura','cabeza','sueno','cansancio','descansos','buena_postura_pct','distancia_media_cm','luz_media','postura_media','cabeza_frente_pct','cabeza_girada_s','cansancio_medio','ejemplo'];
+  const q=v=>v==null?'':typeof v==='string'&&/[",;\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
+  const rows=[...st.history].sort((a,b)=>a.start-b.start).map(x=>{const c=x.counts||{};return[new Date(x.start).toISOString(),x.src,x.sec,x.pres,total(c),c.dist||0,c.light||0,c.post||0,c.head||0,c.sleep||0,c.fatigue||0,c.brk||0,x.fav,x.avgDist,x.avgLight,x.avgPost,x.front,x.turnedSec,x.avgFat,x.sample?1:0].map(q).join(',')});
+  const blob=new Blob(['﻿'+cols.join(',')+'\n'+rows.join('\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='fokus-sesiones.csv';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
 
 /* ---------- navegación ---------- */
-const V=['panel','ajustes','estadisticas'];
-function route(){const v=V.includes(location.hash.slice(1))?location.hash.slice(1):'panel';V.forEach(x=>{$('#v-'+x).hidden=x!==v});document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));if(v==='estadisticas')renderStats();if(v==='panel')draw()}
+const V=['ahora','semana','ajustes'];
+function route(){const v=V.includes(location.hash.slice(1))?location.hash.slice(1):'ahora';V.forEach(x=>{$('#v-'+x).hidden=x!==v});document.querySelectorAll('nav a').forEach(a=>{const on=a.dataset.v===v;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});if(v==='semana'){persist(false);renderWeek()}if(v==='ahora')draw()}
 addEventListener('hashchange',route);
 
-syncCfg();renderStats();renderAlerts();route();
-if(st.source!=='cam')begin(true);else draw();
+$('#nostore').hidden=canStore;if(!canStore)$('#store-n').textContent='Esta vista no permite guardar datos: se pierden al cerrar la página. Abre Fokus en tu navegador para conservarlos.';
+syncSettings();syncSliders();renderWeek();renderAlerts();route();render();
+$('#welcome').hidden=!!st.welcomed;
 }
 </script>
 </body>
-
 </html>

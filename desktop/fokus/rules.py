@@ -10,6 +10,7 @@ from .model import Settings
 class _State:
     since: float | None = None
     last: float | None = None
+    persist: float = 0
 
 
 class RuleEngine:
@@ -21,11 +22,20 @@ class RuleEngine:
 
     def __init__(self) -> None:
         self.state: dict[str, _State] = {}
+        self.muted: dict[str, float] = {}   # tipo -> silenciado hasta (segundos monotónicos)
+        self.dnd_until = 0.0                # «No molestar»: todo salvo el aviso de sueño
+
+    def mute(self, key: str, until: float) -> None:
+        self.muted[key] = until
+
+    def is_muted(self, key: str, now: float) -> bool:
+        return key != "sleep" and (self.muted.get(key, 0) > now or self.dnd_until > now)
 
     def check(self, key: str, value: float | None, bad: bool, ok: bool,
               now: float, persist: float, cooldown: float) -> bool:
         st = self.state.setdefault(key, _State())
-        if value is None:
+        st.persist = persist
+        if value is None or self.is_muted(key, now):
             st.since = None
             return False
         if bad:
@@ -51,6 +61,8 @@ class RuleEngine:
         raised = []
         d, lt, ps = p["distanceCm"], p["lightEstimate"], p["postureScore"]
         ec, fs = p["eyesClosedSec"], p["fatigueScore"]
+        hp = p.get("headPose")
+        head_bad = hp in ("turn", "tilt")
         checks = [
             ("dist", d, d is not None and d < s.min_dist, d is not None and d >= s.min_dist + 3,
              s.persist_s, s.cooldown_s),
@@ -58,6 +70,7 @@ class RuleEngine:
              lt is not None and lt >= s.min_light + 5, s.persist_s, s.cooldown_s),
             ("post", ps, ps is not None and ps < s.pos_min, ps is not None and ps >= s.pos_min + 5,
              s.persist_s, s.cooldown_s),
+            ("head", hp, head_bad, hp is not None and not head_bad, max(20, s.persist_s), s.cooldown_s),
             ("sleep", ec, ec is not None and ec >= s.sleep_s, ec is not None and ec < 0.3, 0, 15),
             ("fatigue", fs, fs is not None and fs >= s.fat_max, fs is not None and fs < s.fat_max - 10,
              20, 300),
