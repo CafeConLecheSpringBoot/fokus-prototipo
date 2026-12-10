@@ -18,7 +18,7 @@ En la pestaña **Releases** del repositorio hay un archivo por sistema:
 |---|---|---|
 | macOS (Apple Silicon) | `Fokus-macos-arm64.zip` | Descomprime y abre `Fokus.app`. La primera vez: clic derecho → Abrir, porque la app no está firmada. |
 | Windows 10/11 (64 bits) | `Fokus-windows-x64.zip` | Descomprime y abre `Fokus.exe`. Si SmartScreen avisa: Más información → Ejecutar de todas formas. |
-| Linux (x86-64, glibc 2.28+) | `Fokus-linux-x64.tar.gz` | `tar -xzf Fokus-linux-x64.tar.gz && ./Fokus` |
+| Linux (x86-64, glibc 2.28+) | `Fokus-linux-x64.tar.gz` | `tar -xzf Fokus-linux-x64.tar.gz && ./Fokus`. Necesita las librerías gráficas del sistema; en Ubuntu/Debian: `sudo apt install libegl1 libgles2 libxcb-cursor0`. |
 
 La primera vez que elijas Webcam, el sistema pedirá permiso para usar la cámara.
 
