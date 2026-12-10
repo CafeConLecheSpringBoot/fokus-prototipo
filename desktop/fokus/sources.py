@@ -13,6 +13,7 @@ class SimSource:
         self.esp = esp
         self.rng = rng or random.Random()
         self.d, self.l, self.p = 64.0, 58.0, 86.0
+        self.yaw, self.roll = 0.0, 0.0
         self.normal()
 
     def normal(self) -> None:
@@ -48,4 +49,10 @@ class SimSource:
                 nods=len(self.nods),
             )
         post = max(0.0, min(100.0, self._j(self.p, 5)))
-        return Reading(self._j(self.d, 2.4), light, post, True, fat, flags)
+        head = None
+        if not self.esp:
+            nod = any(x > now - 2.5 for x in self.nods)
+            yaw, pitch = self._j(self.yaw, 2.5), self._j(24 if nod else (100 - self.p) / 4, 2)
+            head = {"yaw": yaw, "pitch": pitch, "roll": self._j(self.roll, 1.5),
+                    "cam_yaw": abs(yaw + 3), "cam_pitch": abs(pitch + 8)}
+        return Reading(self._j(self.d, 2.4), light, post, True, fat, flags, head)

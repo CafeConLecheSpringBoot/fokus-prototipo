@@ -13,7 +13,7 @@ from typing import Any
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtGui import QImage
 
-from .face import analyze, distance_cm, posture_score
+from .face import analyze, distance_cm, head_pose, posture_score
 from .fatigue import EyeSample, FatigueTracker
 from .model import Reading
 from .paths import model_path
@@ -30,7 +30,9 @@ class CameraWorker(QThread):
         super().__init__()
         self.index = index
         self.cal = calibration
-        self.base = calibration.get("base") if calibration else None
+        base = calibration.get("base") if calibration else None
+        # las calibraciones de la v0.1 no tienen la referencia de la cabeza: se toma al ver la cara
+        self.base = base if base and "off" in base else None
         self.tracker = FatigueTracker()
         self.lock = threading.Lock()
         self.last: dict[str, Any] | None = None
@@ -85,7 +87,7 @@ class CameraWorker(QThread):
                 h, w = rgb.shape[:2]
                 small = cv2.resize(rgb, (64, 48)).astype(np.float32)
                 light = round(float((small @ weights).mean()) / 255 * 100)
-                r: dict[str, Any] = {"light": light, "face": False, "dist": None, "post": None, "geo": None}
+                r: dict[str, Any] = {"light": light, "face": False, "dist": None, "post": None, "geo": None, "head": None}
 
                 if landmarker is not None:
                     ts = max(last_ts + 1, int((now - t0) * 1000))
@@ -101,7 +103,7 @@ class CameraWorker(QThread):
                             if self.base is None:
                                 self.base = g
                             r.update(face=True, geo=g, dist=distance_cm(g["ipd"], w, self.cal),
-                                     post=posture_score(g, self.base))
+                                     post=posture_score(g, self.base), head=head_pose(g, self.base))
                             self.tracker.feed(EyeSample(g["lid"], g["ear"], g["jaw"], g["pitch"], g["yaw"]), now)
                     else:
                         with self.lock:
@@ -126,7 +128,16 @@ class CameraWorker(QThread):
             present = r["face"] if self.has_model else True
             fat = self.tracker.reading(now) if present and self.has_model else None
             return Reading(r["dist"], r["light"], r["post"], present, fat,
-                           {"faceDetected": r["face"], "calibrated": bool(self.cal), "landmarks": self.has_model})
+                           {"faceDetected": r["face"], "calibrated": bool(self.cal), "landmarks": self.has_model},
+                           r["head"])
+
+    def preview_state(self) -> dict[str, Any]:
+        """Para el asistente de calibración: ¿se ve la cara, de frente y con luz?"""
+        with self.lock:
+            r = self.last or {}
+            g = r.get("geo") or {}
+            return {"ready": bool(self.last), "face": bool(r.get("face")), "light": r.get("light"),
+                    "front": bool(g) and abs(g.get("off", 1)) < 0.25, "has_model": self.has_model}
 
     def calibrate(self, dist_cm: float) -> dict[str, Any] | None:
         """Toma la posición actual como referencia de distancia, postura y ojos."""

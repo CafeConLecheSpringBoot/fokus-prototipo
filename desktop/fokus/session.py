@@ -8,12 +8,14 @@ from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from .face import head_info
 from .fatigue import fatigue_score
 from .model import ALERTS, Reading, Settings
 from .rules import Pomodoro, RuleEngine
 from .storage import Store
 
 MEASURE_EVERY_S = 5
+SAVE_EVERY_S = 10
 
 
 @dataclass
@@ -24,6 +26,8 @@ class TickResult:
     why: list[str] = field(default_factory=list)
     returned_after: float | None = None
     break_over: bool = False
+    head: tuple[str, bool, str, str] | None = None
+    head_cam: tuple[float | None, float | None] = (None, None)
 
 
 class Session:
@@ -46,6 +50,23 @@ class Session:
         self.fs: float | None = None
         self.ema: dict[str, float | None] = {}
         self.paused = False
+        # sumas para las medias que se guardan con la sesión
+        self.agg = {"d": 0.0, "dn": 0, "l": 0.0, "ln": 0, "p": 0.0, "pn": 0, "f": 0.0, "fn": 0,
+                    "hn": 0, "front": 0, "turned": 0}
+
+    def stats(self) -> dict:
+        a = self.agg
+        avg = lambda s_, n: round(s_ / n, 1) if n else None  # noqa: E731
+        return {"avg_dist": avg(a["d"], a["dn"]), "avg_light": avg(a["l"], a["ln"]),
+                "avg_post": avg(a["p"], a["pn"]), "avg_fat": avg(a["f"], a["fn"]),
+                "front_pct": round(a["front"] / a["hn"] * 100) if a["hn"] else None, "turned_s": a["turned"]}
+
+    def fav_pct(self) -> float | None:
+        return round(self.fav / self.n * 100) if self.n else None
+
+    def save(self, wall: datetime, live: bool = True) -> None:
+        if self.sec >= 5:
+            self.store.update_session(self.id, wall, self.sec, self.present_s, self.fav_pct(), self.stats(), live)
 
     def _smooth(self, key: str, v: float | None) -> float | None:
         if v is None:
@@ -82,6 +103,12 @@ class Session:
             self.streak = 0
 
         dist, light, post = (self._smooth("d", r.dist), self._smooth("l", r.light), self._smooth("p", r.post))
+        h = r.head or {}
+        hy, hp_, hr = (self._smooth("hy", h.get("yaw")), self._smooth("hp", h.get("pitch")),
+                       self._smooth("hr", h.get("roll")))
+        hcy, hcp = self._smooth("hcy", h.get("cam_yaw")), self._smooth("hcp", h.get("cam_pitch"))
+        info = head_info(hy, hp_, hr, s.head_max)
+        res.head, res.head_cam = info, (hcy, hcp)
         f = r.fatigue
         p = {
             "sessionId": self.id, "capturedAt": wall.astimezone().isoformat(timespec="seconds"),
@@ -89,6 +116,10 @@ class Session:
             "distanceCm": None if dist is None else round(dist, 1),
             "lightEstimate": None if light is None else round(light),
             "postureScore": None if post is None else round(post),
+            "headYawDeg": None if hy is None else round(hy), "headPitchDeg": None if hp_ is None else round(hp_),
+            "headRollDeg": None if hr is None else round(hr),
+            "headToCameraDeg": None if hcy is None else round((hcy ** 2 + (hcp or 0) ** 2) ** 0.5),
+            "headPose": info[0] if info else None,
             "fatigueScore": None, "eyesClosedSec": None, "perclos": None, "blinkRate": None,
             "blinkMs": None, "longBlinksMin": None, "microsleeps5m": None, "yawns5m": None, "nods5m": None,
             "qualityFlags": dict(r.flags),
@@ -108,6 +139,16 @@ class Session:
             self.n += 1
             if p["postureScore"] >= s.pos_min:
                 self.fav += 1
+        a = self.agg
+        for key, v, cond in (("d", p["distanceCm"], True), ("l", p["lightEstimate"], r.present),
+                             ("p", p["postureScore"], True), ("f", p["fatigueScore"], True)):
+            if v is not None and cond:
+                a[key] += v
+                a[key + "n"] += 1
+        if info:
+            a["hn"] += 1
+            a["front"] += info[0] in ("front", "down")
+            a["turned"] += info[1]
 
         mid = None
         if raised or self.sec % MEASURE_EVERY_S == 0:
@@ -117,6 +158,8 @@ class Session:
             self.alerts.insert(0, (k, wall))
             self.store.add_alert(self.id, k, wall, mid)
         del self.alerts[20:]
+        if raised or self.sec % SAVE_EVERY_S == 0:
+            self.save(wall)
         res.raised = raised
         return res
 
@@ -124,6 +167,5 @@ class Session:
         if self.sec < 5:
             self.store.discard_session(self.id)
             return {"saved": False}
-        fav = round(self.fav / self.n * 100) if self.n else None
-        self.store.end_session(self.id, wall, self.sec, self.present_s, fav)
+        self.save(wall, live=False)
         return {"saved": True, "duration_s": self.sec, "alerts": sum(self.counts.values())}

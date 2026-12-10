@@ -202,3 +202,95 @@ def test_settings_roundtrip_and_samples():
     assert len(store.sessions_since(T0 - timedelta(days=7))) == 6
     store.delete_samples()
     assert not store.has_samples()
+
+
+# ---------- cabeza ----------
+
+def _turned(g, d_off, d_yaw):
+    return {**g, "off": g["off"] + d_off, "yaw": g["yaw"] + d_yaw, "has_matrix": True}
+
+
+def test_head_pose_sign_comes_from_landmarks_and_size_from_matrix():
+    from fokus.face import head_pose
+    base = {**analyze(_landmarks(), 640, 480), "has_matrix": True, "yaw": 0.0, "pitch": 0.0}
+    left = head_pose(_turned(base, 0.3, -30), base)        # la matriz da el tamaño, la nariz el sentido
+    right = head_pose(_turned(base, -0.3, 30), base)
+    assert left["yaw"] == pytest.approx(30) and right["yaw"] == pytest.approx(-30)
+    assert head_pose(base, base)["yaw"] == pytest.approx(0)
+    # sin matriz se estima con los landmarks
+    nomat = {**base, "has_matrix": False}
+    assert head_pose({**nomat, "off": nomat["off"] + 0.45}, nomat)["yaw"] == pytest.approx(30, abs=0.5)
+
+
+def test_head_info_classifies_orientation():
+    from fokus.face import head_info
+    assert head_info(None, 0, 0) is None
+    assert head_info(2, 3, 1)[0] == "front"
+    k, bad, label, _ = head_info(32, 0, 0)
+    assert (k, bad, label) == ("turn", True, "Girada a la izquierda")
+    assert head_info(-32, 0, 0)[2] == "Girada a la derecha"
+    assert head_info(0, 0, 18)[:2] == ("tilt", True)
+    assert head_info(0, 25, 0)[:2] == ("down", False)       # mirar el teclado no es un problema
+    assert head_info(20, 0, 0, head_max=15)[0] == "turn"
+
+
+def test_session_warns_when_head_stays_turned_and_reports_angles():
+    store = Store()
+    sess = Session(store, Settings(persist_s=3), "SIMULATED", T0)
+    sim = SimSource(rng=random.Random(2))
+    sim.yaw = 35
+    raised = []
+    for i in range(25):
+        r = sess.tick(sim.read(i), i, T0 + timedelta(seconds=i))
+        raised += r.raised
+    assert "head" in raised                     # espera al menos 20 s aunque persist sea menor
+    assert r.payload["headPose"] == "turn" and r.payload["headYawDeg"] > 25
+    assert r.payload["headToCameraDeg"] is not None
+    assert sess.stats()["front_pct"] < 50
+
+
+# ---------- silenciar avisos ----------
+
+def test_mute_and_do_not_disturb_never_silence_sleep():
+    r = RuleEngine()
+    r.mute("dist", 100)
+    assert not any(r.check("dist", 1, True, False, t, 0, 0) for t in range(50))
+    assert r.check("dist", 1, True, False, 150, 0, 0)
+    r.dnd_until = 300
+    assert not r.check("post", 1, True, False, 200, 0, 0)
+    assert r.check("sleep", 1, True, False, 200, 0, 0)
+
+
+# ---------- guardado continuo ----------
+
+def test_running_session_is_saved_and_visible_in_stats():
+    store = Store()
+    sess = Session(store, Settings(), "SIMULATED", T0)
+    sim = SimSource(rng=random.Random(3))
+    for i in range(12):
+        sess.tick(sim.read(i), i, T0 + timedelta(seconds=i))
+    [row] = store.sessions_since(T0 - timedelta(days=1))     # sin haber pulsado «Terminar»
+    assert row["live"] and row["duration_s"] == 10 and row["avg_dist"] is not None
+    info, mins = store.last_session_minutes()
+    assert info["live"] and mins and mins[0]["h"] is not None
+    store.close_open_sessions()                              # simulamos un cierre inesperado
+    [row] = store.sessions_since(T0 - timedelta(days=1))
+    assert not row["live"] and row["duration_s"] == 10
+
+
+def test_v01_database_is_migrated(tmp_path):
+    import sqlite3
+    path = tmp_path / "old.db"
+    db = sqlite3.connect(path)
+    db.executescript("""CREATE TABLE session (id INTEGER PRIMARY KEY, start_at TEXT NOT NULL, end_at TEXT,
+        source_mode TEXT NOT NULL, alert_count INTEGER NOT NULL DEFAULT 0, duration_s INTEGER, present_s INTEGER,
+        posture_fav REAL, sample INTEGER NOT NULL DEFAULT 0);
+        INSERT INTO session (start_at, end_at, source_mode, duration_s) VALUES
+        ('2026-12-09T10:00:00', '2026-12-09T11:00:00', 'WEBCAM', 3600);""")
+    db.commit()
+    db.close()
+    store = Store(path)
+    [row] = store.sessions_since(datetime(2026, 12, 1))
+    assert row["duration_s"] == 3600 and row["front_pct"] is None
+    n = store.export_csv(tmp_path / "out.csv")
+    assert n == 1 and "cabeza_frente_pct" in (tmp_path / "out.csv").read_text(encoding="utf-8-sig")

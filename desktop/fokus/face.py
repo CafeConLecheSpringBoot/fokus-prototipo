@@ -22,6 +22,10 @@ def analyze(lm: Sequence[Any], w: int, h: int, blend: dict[str, float] | None = 
         return math.hypot(a[0] - b[0], a[1] - b[1]) or 1e-6
 
     a, b, nose = p(468), p(473), p(1)
+    lc, rc = p(234), p(454)
+    half_w = max(1.0, abs(rc[0] - lc[0]) / 2)
+    # desplazamiento horizontal de la nariz respecto al centro de la cara: + = giro hacia tu izquierda
+    off = (nose[0] - (lc[0] + rc[0]) / 2) / half_w
     ipd = math.hypot(a[0] - b[0], a[1] - b[1]) or 1e-6
     eye_y = (a[1] + b[1]) / 2
     face_h = d(10, 152)
@@ -46,8 +50,49 @@ def analyze(lm: Sequence[Any], w: int, h: int, blend: dict[str, float] | None = 
         yaw = math.degrees(math.asin(_clamp(-matrix[2][0], -1, 1)))
     else:
         pitch, yaw = pitch_ratio * 200, 0.0
-    return {"ipd": ipd, "ypos": eye_y / h, "pitch_ratio": pitch_ratio, "roll": roll,
-            "ear": ear, "lid": lid, "jaw": jaw, "pitch": pitch, "yaw": yaw}
+    return {"ipd": ipd, "ypos": eye_y / h, "pitch_ratio": pitch_ratio, "roll": roll, "off": off,
+            "ear": ear, "lid": lid, "jaw": jaw, "pitch": pitch, "yaw": yaw, "has_matrix": matrix is not None}
+
+
+def head_pose(g: dict[str, Any], base: dict[str, Any]) -> dict[str, float]:
+    """Orientación de la cabeza respecto a la posición de referencia y respecto a la cámara.
+
+    La magnitud sale de la matriz de pose de MediaPipe; el sentido, de los landmarks
+    (no depende de si el vídeo se muestra en espejo). + = hacia tu izquierda / hacia abajo.
+    """
+    def sgn(v: float) -> int:
+        return -1 if v < 0 else 1
+
+    d_off = g.get("off", 0.0) - base.get("off", 0.0)
+    if g.get("has_matrix") and base.get("has_matrix"):
+        d_yaw = abs(g["yaw"] - base["yaw"])
+        d_pitch = abs(g["pitch"] - base["pitch"])
+        cam_yaw, cam_pitch = abs(g["yaw"]), abs(g["pitch"])
+    else:
+        d_yaw = abs(math.degrees(math.asin(_clamp(d_off / 0.9, -1, 1))))
+        d_pitch = abs(g["pitch_ratio"] - base["pitch_ratio"]) * 200
+        cam_yaw = abs(math.degrees(math.asin(_clamp(g.get("off", 0.0) / 0.9, -1, 1))))
+        cam_pitch = 0.0
+    return {"yaw": d_yaw * sgn(d_off), "pitch": d_pitch * sgn(g["pitch_ratio"] - base["pitch_ratio"]),
+            "roll": g["roll"] - base.get("roll", 0.0), "cam_yaw": cam_yaw, "cam_pitch": cam_pitch}
+
+
+def head_info(yaw: float | None, pitch: float | None, roll: float | None,
+              head_max: float = 25) -> tuple[str, bool, str, str] | None:
+    """Clasifica la orientación: (clave, ¿avisar?, texto corto, explicación)."""
+    if yaw is None or pitch is None or roll is None:
+        return None
+    side = lambda v: "izquierda" if v > 0 else "derecha"  # noqa: E731
+    if abs(yaw) >= head_max:
+        return ("turn", True, f"Girada a la {side(yaw)}", f"Giras la cabeza {abs(yaw):.0f}° hacia tu {side(yaw)}.")
+    if abs(roll) >= 15:
+        return ("tilt", True, "Ladeada", f"Inclinas la cabeza {abs(roll):.0f}° hacia tu {side(roll)}.")
+    if pitch >= 20:
+        return ("down", False, "Mirando abajo", f"Bajas la cabeza {pitch:.0f}°. Normal si miras el teclado.")
+    if pitch <= -15:
+        return ("up", False, "Mirando arriba", f"Subes la cabeza {-pitch:.0f}°. ¿La pantalla está muy alta?")
+    return ("front", False, "De frente",
+            f"Giro {abs(yaw):.0f}° · inclinación {abs(pitch):.0f}° · ladeo {abs(roll):.0f}°.")
 
 
 def distance_cm(ipd_px: float, frame_w: int, cal: dict[str, Any] | None) -> float:

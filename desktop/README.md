@@ -2,25 +2,26 @@
 
 Versión de escritorio de Fokus (DeskFocus) en Python. Hace lo mismo que el prototipo web, pero como aplicación nativa para macOS, Windows y Linux:
 
-- **Panel en vivo**: distancia a la pantalla, luz, postura, Pomodoro, tiempo en el escritorio y cansancio, con la gráfica de distancia y el JSON que recibiría el backend en `POST /api/v1/readings`.
-- **Configuración**: fuente de datos (webcam, simulación o ESP32 simulado), calibración con flexómetro y todos los umbrales.
-- **Estadísticas**: tiempo registrado, alertas por día y por tipo, postura favorable, recomendaciones y sesiones.
+- **Ahora**: una frase de estado con qué hacer, cinco comprobaciones en palabras (distancia, luz, postura, cabeza y cansancio), el Pomodoro en un anillo y avisos que se pueden marcar como entendidos o silenciar. La gráfica de distancia y el JSON de `POST /api/v1/readings` están en «Detalles técnicos».
+- **Cabeza**: giro a izquierda o derecha, mirar arriba o abajo y ladeo, en grados, más el ángulo de tu cara respecto a la cámara.
+- **Mi semana**: tu punto débil, seis indicadores, tiempo y avisos por día, la última sesión minuto a minuto, consejos, historial y exportación a CSV.
+- **Ajustes**: cómo medir, sensibilidad de los avisos (Suave, Normal o Estricta), pausas y opciones avanzadas. Configuración guiada en cuatro pasos con calibración en directo.
 - **Avisos** en la ventana, en las notificaciones del sistema (con la app en segundo plano) y con sonido.
-- **Datos en SQLite**, siguiendo el modelo de datos del diseño (`session`, `measurement`, `alert`, `app_settings`, `calibration`).
+- **Datos en SQLite**, siguiendo el modelo de datos del diseño (`session`, `measurement`, `alert`, `app_settings`, `calibration`). La sesión se guarda cada 10 s mientras dura; si la app se cierra de golpe, lo medido se conserva. Las bases de datos de la v0.1 se migran solas.
 
 El vídeo se procesa en el equipo y no se guarda ni se envía.
 
 ## Descargar el ejecutable
 
-En la pestaña **Releases** del repositorio hay un archivo por sistema:
+Enlaces directos a la última versión (con sesión iniciada en GitHub, porque el repositorio es privado): [macOS](https://github.com/caffeinejourney/fokus-prototipo/releases/latest/download/Fokus-macos-arm64.zip) · [Windows](https://github.com/caffeinejourney/fokus-prototipo/releases/latest/download/Fokus-windows-x64.zip) · [Linux](https://github.com/caffeinejourney/fokus-prototipo/releases/latest/download/Fokus-linux-x64.tar.gz). Todas las versiones están en [Releases](https://github.com/caffeinejourney/fokus-prototipo/releases).
 
 | Sistema | Archivo | Cómo abrirlo |
 |---|---|---|
-| macOS (Apple Silicon) | `Fokus-macos-arm64.zip` | Descomprime y abre `Fokus.app`. La primera vez: clic derecho → Abrir, porque la app no está firmada. |
+| macOS (Apple Silicon) | `Fokus-macos-arm64.zip` | Descomprime y mueve `Fokus.app` a Aplicaciones. La primera vez, como la app no está firmada: ábrela, ve a Ajustes del Sistema → Privacidad y seguridad y pulsa «Abrir igualmente» (o, en Terminal, `xattr -dr com.apple.quarantine /Applications/Fokus.app`). |
 | Windows 10/11 (64 bits) | `Fokus-windows-x64.zip` | Descomprime y abre `Fokus.exe`. Si SmartScreen avisa: Más información → Ejecutar de todas formas. |
 | Linux (x86-64, glibc 2.28+) | `Fokus-linux-x64.tar.gz` | `tar -xzf Fokus-linux-x64.tar.gz && ./Fokus`. Necesita las librerías gráficas del sistema; en Ubuntu/Debian: `sudo apt install libegl1 libgles2 libxcb-cursor0`. |
 
-La primera vez que elijas Webcam, el sistema pedirá permiso para usar la cámara.
+La primera vez que elijas «Con mi cámara», el sistema pedirá permiso para usar la cámara.
 
 ## Desarrollo
 
