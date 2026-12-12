@@ -14,13 +14,14 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QDoubleSpi
 
 from ..camera import CameraWorker
 from ..fatigue import fatigue_level
+from ..mood import MOOD_COLORS, MOOD_ORDER, MOODS
 from ..model import (ALERTS, POMOS, SENS, SENS_NOTES, SOURCE_HELP, SOURCE_MODES, SOURCE_SHORT, SOURCE_TITLES,
                      Settings)
 from ..session import Session
 from ..sources import SimSource
 from ..storage import Store
 from .widgets import (AMBER, MUTE, NAVY, RED, STYLE, TEAL, VIOLET, AlertList, BarsChart, CheckTile,
-                      DistanceChart, Fold, Hero, LineChart, OptionCard, Ring, Segmented, Toasts, button, card,
+                      DistanceChart, Fold, Hero, LineChart, MoodMix, OptionCard, Ring, Segmented, Toasts, button, card,
                       label, set_state)
 
 FIELDS = [
@@ -46,6 +47,7 @@ TIPS = {
     "head": "Coloca la pantalla justo delante de ti. Si usas dos monitores, el principal debe quedar centrado.",
     "sleep": "Si te cuesta mantener los ojos abiertos, para: un descanso corto rinde más que forzarte.",
     "fatigue": "Haz pausas cortas cada hora y bebe agua.",
+    "mood": "Cuando notes el ceño fruncido, suelta los hombros y respira hondo. Una pausa corta también ayuda.",
 }
 HELP = {
     "dist": "Medimos la separación entre tus pupilas: cuanto más grandes se ven, más cerca estás. "
@@ -57,11 +59,15 @@ HELP = {
             "Avisamos si la mantienes girada un rato, porque fuerza el cuello.",
     "fatigue": "Aprendemos cómo son tus ojos abiertos y vigilamos párpados pesados, parpadeos lentos, "
                "bostezos y cabezadas.",
+    "mood": "Leemos gestos de tu cara (sonrisa, ceño, labios apretados, comisuras, cejas) comparados con tu cara "
+            "en reposo. Es una estimación, no un diagnóstico, y solo se guardan números.",
 }
 SCENARIOS = [("ok", "Todo bien", False), ("near", "Muy cerca", False), ("dark", "Poca luz", False),
              ("slouch", "Encorvado", False), ("side", "Miro a un lado", False), ("tilt", "Cabeza ladeada", False),
              ("away", "Me levanto", True), ("drowsy", "Con sueño", True), ("sleep", "Cierro los ojos", True),
-             ("yawn", "Bostezo", False), ("nod", "Cabezada", False)]
+             ("yawn", "Bostezo", False), ("nod", "Cabezada", False),
+             ("m_happy", "Sonrío", True), ("m_focus", "Me concentro", True), ("m_tense", "Me agobio", True),
+             ("m_low", "Desanimado", True), ("m_surprise", "Sorprendido", True)]
 
 
 def mmss(s: float) -> str:
@@ -223,11 +229,12 @@ class MainWindow(QMainWindow):
 
         grid = QGridLayout()
         grid.setSpacing(12)
-        self.tiles = {k: CheckTile(ALERTS[k][0], HELP[k], compass=k == "head")
-                      for k in ("dist", "light", "post", "head", "fatigue")}
+        self.tiles = {k: CheckTile("Ánimo" if k == "mood" else ALERTS[k][0], HELP[k], compass=k == "head",
+                                   face=k == "mood")
+                      for k in ("dist", "light", "post", "head", "fatigue", "mood")}
         for i, t in enumerate(self.tiles.values()):
-            grid.addWidget(t, 0, i)
-            grid.setColumnStretch(i, 1)
+            grid.addWidget(t, i // 3, i % 3)
+            grid.setColumnStretch(i % 3, 1)
         v.addLayout(grid)
 
         row = QHBoxLayout()
@@ -399,6 +406,21 @@ class MainWindow(QMainWindow):
             g.setColumnStretch(i % 3, 1)
         v.addLayout(g)
 
+        c, lay = card()
+        mh = QHBoxLayout()
+        mh.addWidget(label("Tu ánimo esta semana", "h2"))
+        mh.addStretch(1)
+        self.mood_kpi = label("", "muted")
+        mh.addWidget(self.mood_kpi)
+        lay.addLayout(mh)
+        self.mood_mix = MoodMix()
+        lay.addWidget(self.mood_mix)
+        self.mood_leg = label("", "muted", wrap=True)
+        self.mood_leg.setTextFormat(Qt.TextFormat.RichText)
+        lay.addWidget(self.mood_leg)
+        lay.addWidget(label("Estimación a partir de tus gestos, no un diagnóstico. Solo con la cámara.", "small"))
+        v.addWidget(c)
+
         row = QHBoxLayout()
         row.setSpacing(14)
         c, lay = card()
@@ -428,7 +450,8 @@ class MainWindow(QMainWindow):
         self.line = LineChart()
         lay.addWidget(self.line)
         lg = label(f"<span style='color:{TEAL}'>━</span> Postura &nbsp;&nbsp; <span style='color:{NAVY}'>━</span> "
-                   f"Cabeza de frente &nbsp;&nbsp; <span style='color:{VIOLET}'>━</span> Cansancio", "muted")
+                   f"Cabeza de frente &nbsp;&nbsp; <span style='color:{VIOLET}'>━</span> Cansancio &nbsp;&nbsp; "
+                   f"<span style='color:#d0607a'>━</span> Ánimo", "muted")
         lg.setTextFormat(Qt.TextFormat.RichText)
         lay.addWidget(lg)
         row.addWidget(c, 14)
@@ -442,9 +465,9 @@ class MainWindow(QMainWindow):
         v.addLayout(row)
 
         hist = Fold("Historial de sesiones")
-        self.table = QTableWidget(0, 7)
+        self.table = QTableWidget(0, 8)
         self.table.setHorizontalHeaderLabels(["Inicio", "Cómo se midió", "Duración", "Avisos", "Buena postura",
-                                              "Distancia", "De frente"])
+                                              "Distancia", "De frente", "Ánimo"])
         self.table.verticalHeader().setVisible(False)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
@@ -739,6 +762,11 @@ class MainWindow(QMainWindow):
             sim.yawns.append(now)
         elif key == "nod":
             sim.nods.append(now)
+        elif key.startswith("m_"):
+            sim.mood = key[2:] if checked else "calm"
+            for k, b in self.chip_btns.items():
+                if k.startswith("m_") and k != key:
+                    b.setChecked(False)
         self._sync_sliders()
         if not self.session:
             self.toasts.show_toast("Empieza una sesión", "Pulsa «Empezar sesión» para ver cómo responde Fokus.",
@@ -893,6 +921,19 @@ class MainWindow(QMainWindow):
                               else "Sin señales de cansancio.", 1 - sc / 100)
         elif s.source == "esp":
             out["fatigue"] = ("off", "Sin datos", "–", "Los sensores no pueden ver tus ojos.", None)
+        lab = p["moodLabel"]
+        if res.mood_calib:
+            out["mood"] = ("off", "Aprendiendo", "Calibrando",
+                           f"Pon cara normal, sin gestos, {res.mood_calib} s.", None)
+        elif lab:
+            tense = lab == "tense"
+            pill = "Atención" if tense else "Ánimo bajo" if lab == "low" else "Bien"
+            out["mood"] = ("warn" if tense or lab == "low" else "ok", pill, MOODS[lab][0],
+                           MOODS[lab][1] + (self._wait("mood") if tense else ""), p["moodValence"] / 100)
+        elif s.source == "esp":
+            out["mood"] = ("off", "Sin datos", "–", "Los sensores no pueden ver tu cara.", None)
+        elif res.away:
+            out["mood"] = ("off", "Sin datos", "–", "No te vemos.", None)
         return out
 
     def _overall(self, cs) -> tuple[str, str, str, str]:
@@ -915,6 +956,9 @@ class MainWindow(QMainWindow):
             return ("info", "☕", "Estás en tu descanso", "Aléjate de la pantalla y mueve el cuerpo. Te avisamos "
                                                          "cuando toque volver.")
         bad = [k for k in ("fatigue", "post", "head", "dist", "light") if cs[k][0] in ("warn", "bad")]
+        ms = ses.rules.state.get("mood")
+        if p.get("moodLabel") == "tense" and ms and ms.last and time.monotonic() - ms.last < 120:
+            bad.append("mood")   # solo tras el aviso: el gesto tenso por sí solo no tapa lo demás
         if bad:
             k = bad[0]
             st = ses.rules.state.get(k)
@@ -928,8 +972,11 @@ class MainWindow(QMainWindow):
                 desc += " También revisa: " + " y ".join(others) + "."
             return (tone, "!", title, desc)
         calib = r.fatigue is not None and r.fatigue.calib_left
+        lab = p.get("moodLabel")
+        mood = (" Se te ve algo desanimado: quizá te venga bien una pausa corta." if lab == "low"
+                else f" Se te ve {MOODS[lab][0].lower()}." if lab else "")
         return ("ok", "✓", "Todo en orden", "Buena distancia, buena luz, buena postura y la cabeza de frente. "
-                                            "Sigue así." + (f" Estamos aprendiendo cómo son tus ojos "
+                                            "Sigue así." + mood + (f" Estamos aprendiendo cómo son tus ojos "
                                                             f"({r.fatigue.calib_left} s)." if calib else ""))
 
     def _render_now(self) -> None:
@@ -955,6 +1002,8 @@ class MainWindow(QMainWindow):
                                            self.s.head_max)
         else:
             self.tiles["head"].compass.set(None, None, None, MUTE, self.s.head_max)
+        lab = p["moodLabel"] if p else None
+        self.tiles["mood"].face.set(lab, MOOD_COLORS.get(lab or "", MUTE))
         self._render_angles(p)
         on = ses is not None
         self.toggle_btn.setText("Terminar sesión" if on else "Empezar sesión")
@@ -1100,6 +1149,21 @@ class MainWindow(QMainWindow):
         kpi("head", "–" if front is None else f"{round(front)} %", "Del tiempo medido")
         kpi("fat", "–" if fat is None else f"{round(fat)}", "De 0 (despierto) a 100")
 
+        mix = {k: 0 for k in MOODS}
+        for r in rows:
+            for k, sec in (r.get("mood_mix") or {}).items():
+                if k in mix:
+                    mix[k] += sec
+        mtot = sum(mix.values())
+        parts = [(MOODS[k][0], mix[k] / mtot, MOOD_COLORS[k]) for k in MOOD_ORDER if mtot and mix[k]]
+        self.mood_mix.update_data(parts)
+        self.mood_leg.setText("   ".join(f"<span style='color:{c}'>■</span> {n} {round(fr * 100)} %"
+                                         for n, fr, c in parts) or "Aún no hay datos de ánimo: usa la cámara.")
+        mood = wavg("avg_mood")
+        top = max(mix, key=lambda k: mix[k]) if mtot else None
+        self.mood_kpi.setText((f"Sobre todo: {MOODS[top][0].lower()}" if top else "")
+                              + (f" · ánimo medio {round(mood)}/100" if mood is not None else ""))
+
         colors = {k: v[3] for k, v in ALERTS.items()}
         self.bars.update_data([(n, c) for _, n, c, _ in days], colors)
         self.tbars.update_data([(n, {"t": sec}) for _, n, _, sec in days], {"t": TEAL})
@@ -1133,7 +1197,8 @@ class MainWindow(QMainWindow):
                     SOURCE_SHORT.get(r["source"], r["source"]), dur(r["duration_s"]), str(sum(r["counts"].values())),
                     "–" if r["fav"] is None else f"{round(r['fav'])} %",
                     "–" if r["avg_dist"] is None else f"{round(r['avg_dist'])} cm",
-                    "–" if r["front_pct"] is None else f"{round(r['front_pct'])} %"]
+                    "–" if r["front_pct"] is None else f"{round(r['front_pct'])} %",
+                    MOODS[r["top_mood"]][0] if r.get("top_mood") in MOODS else "–"]
             for j, val in enumerate(vals):
                 it = QTableWidgetItem(val)
                 if j >= 2:

@@ -294,3 +294,95 @@ def test_v01_database_is_migrated(tmp_path):
     assert row["duration_s"] == 3600 and row["front_pct"] is None
     n = store.export_csv(tmp_path / "out.csv")
     assert n == 1 and "cabeza_frente_pct" in (tmp_path / "out.csv").read_text(encoding="utf-8-sig")
+
+
+# ---------- estado de ánimo ----------
+
+from fokus.mood import MOODS, MoodLabeler, MoodTracker, scores, top_mood, valence  # noqa: E402
+
+NEUTRAL = {"mouthSmileLeft": 0.05, "mouthSmileRight": 0.05, "mouthFrownLeft": 0.02, "mouthFrownRight": 0.02,
+           "browDownLeft": 0.05, "browDownRight": 0.05, "browInnerUp": 0.08, "browOuterUpLeft": 0.03,
+           "browOuterUpRight": 0.03, "mouthPressLeft": 0.05, "mouthPressRight": 0.05, "noseSneerLeft": 0.0,
+           "noseSneerRight": 0.0, "eyeWideLeft": 0.03, "eyeWideRight": 0.03}
+
+
+def _face(**kw):
+    b = dict(NEUTRAL)
+    b.update(kw)
+    return b
+
+
+def _mood_feed(tr, t, seconds, blend, jaw=0.05, fps=10):
+    for i in range(int(seconds * fps)):
+        tr.feed(blend, jaw, t + i / fps)
+    return t + seconds
+
+
+def test_mood_needs_neutral_reference_then_reads_expressions():
+    tr = MoodTracker()
+    t = _mood_feed(tr, 0, 3, NEUTRAL)
+    assert tr.reading(t).calib_left > 0
+    t = _mood_feed(tr, t, 8, NEUTRAL)
+    assert top_mood(tr.reading(t).scores) == "calm"
+    t = _mood_feed(tr, t, 4, _face(mouthSmileLeft=0.6, mouthSmileRight=0.6))
+    assert top_mood(tr.reading(t).scores) == "happy"
+    t = _mood_feed(tr, t, 4, _face(browDownLeft=0.45, browDownRight=0.45, mouthPressLeft=0.35, mouthPressRight=0.35))
+    assert top_mood(tr.reading(t).scores) == "tense"
+
+
+def test_mood_reference_is_personal():
+    tr = MoodTracker()
+    resting = _face(mouthFrownLeft=0.3, mouthFrownRight=0.3)   # alguien con las comisuras bajas en reposo
+    t = _mood_feed(tr, 0, 12, resting)
+    t = _mood_feed(tr, t, 4, resting)
+    assert top_mood(tr.reading(t).scores) == "calm"
+
+
+def test_mood_ignores_yawns():
+    tr = MoodTracker()
+    t = _mood_feed(tr, 0, 12, NEUTRAL)
+    t = _mood_feed(tr, t, 4, _face(eyeWideLeft=0.6, eyeWideRight=0.6, browInnerUp=0.5), jaw=0.8)
+    assert top_mood(tr.reading(t).scores) == "calm"
+
+
+def test_mood_scores_and_valence():
+    z = dict.fromkeys(("smile", "frown", "bdown", "binner", "bouter", "press", "sneer", "wide"), 0.0)
+    assert top_mood(scores({**z, "bdown": 0.15})) == "focus"
+    assert top_mood(scores({**z, "frown": 0.25, "binner": 0.1})) == "low"
+    assert top_mood(scores({**z, "wide": 0.3, "binner": 0.2, "bouter": 0.2})) == "surprise"
+    assert valence(scores({**z, "smile": 0.4})) > 80 > 50 == valence(scores(z)) > valence(scores({**z, "frown": .3}))
+
+
+def test_mood_label_needs_a_few_seconds_to_change():
+    lab = MoodLabeler()
+    calm, happy = {"happy": 0.1}, {"happy": 0.9}
+    assert lab.update(calm) == "calm"
+    assert [lab.update(happy) for _ in range(3)] == ["calm", "calm", "happy"]
+    assert lab.update(calm) == "happy"           # un instante no basta para volver
+
+
+def test_session_reports_mood_saves_mix_and_warns_when_tense():
+    store = Store()
+    sess = Session(store, Settings(), "SIMULATED", T0)
+    sim = SimSource(rng=random.Random(4))
+    sim.mood = "happy"
+    for i in range(20):
+        r = sess.tick(sim.read(i), i, T0 + timedelta(seconds=i))
+    assert r.payload["moodLabel"] == "happy" and r.payload["moodValence"] > 60
+    sim.mood = "tense"
+    raised = []
+    for i in range(20, 160):
+        r = sess.tick(sim.read(i), i, T0 + timedelta(seconds=i))
+        raised += r.raised
+    assert r.payload["moodLabel"] == "tense" and raised.count("mood") == 1
+    sess.end(T0 + timedelta(seconds=160))
+    [row] = store.sessions_since(T0 - timedelta(days=1))
+    assert row["top_mood"] == "tense" and row["mood_mix"]["happy"] >= 15 and row["avg_mood"] is not None
+    info, mins = store.last_session_minutes()
+    assert any(m["a"] is not None for m in mins)
+    assert set(row["mood_mix"]) <= set(MOODS)
+
+
+def test_sensors_have_no_mood():
+    r = SimSource(esp=True, rng=random.Random(5)).read(0)
+    assert r.mood is None

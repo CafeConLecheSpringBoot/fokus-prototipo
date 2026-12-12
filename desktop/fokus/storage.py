@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from .model import ALERTS, Settings
+from .mood import MOODS
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS session (
@@ -64,6 +65,20 @@ MIGRATIONS = [
     ("measurement", "present", "INTEGER"), ("measurement", "head_yaw", "REAL"),
     ("measurement", "head_pitch", "REAL"), ("measurement", "head_roll", "REAL"),
     ("measurement", "head_pose", "TEXT"),
+    # v0.3: estado de ánimo
+    ("session", "avg_mood", "REAL"), ("session", "top_mood", "TEXT"), ("session", "mood_mix", "TEXT"),
+    ("measurement", "mood", "TEXT"), ("measurement", "mood_valence", "REAL"),
+]
+
+
+# ánimo de las sesiones de ejemplo: (medio, dominante, segundos por ánimo)
+SAMPLE_MOODS = [
+    (58, "calm", {"calm": 3600, "happy": 1500, "focus": 1200, "tense": 180}),
+    (47, "focus", {"focus": 3900, "calm": 2600, "tense": 1100, "happy": 500}),
+    (63, "happy", {"happy": 2500, "calm": 2300, "focus": 800}),
+    (50, "calm", {}),
+    (66, "happy", {"happy": 1900, "calm": 1500, "surprise": 200}),
+    (44, "focus", {"focus": 3000, "tense": 1700, "calm": 1900, "low": 600}),
 ]
 
 
@@ -118,11 +133,12 @@ class Store:
             cur = self.db.execute(
                 "INSERT INTO measurement (session_id, captured_at, distance_cm, light_estimate,"
                 " posture_score, fatigue_score, quality_flags, present, head_yaw, head_pitch, head_roll,"
-                " head_pose) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " head_pose, mood, mood_valence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (session_id, _iso(at), p.get("distanceCm"), p.get("lightEstimate"),
                  p.get("postureScore"), p.get("fatigueScore"), json.dumps(p.get("qualityFlags") or {}),
                  None if p.get("present") is None else int(bool(p.get("present"))),
-                 p.get("headYawDeg"), p.get("headPitchDeg"), p.get("headRollDeg"), p.get("headPose")))
+                 p.get("headYawDeg"), p.get("headPitchDeg"), p.get("headRollDeg"), p.get("headPose"),
+                 p.get("moodLabel"), p.get("moodValence")))
         return int(cur.lastrowid)
 
     def add_alert(self, session_id: int, kind: str, at: datetime, measurement_id: int | None = None) -> None:
@@ -141,11 +157,12 @@ class Store:
             n = self.db.execute("SELECT COUNT(*) FROM alert WHERE session_id = ?", (session_id,)).fetchone()[0]
             self.db.execute(
                 "UPDATE session SET end_at = ?, duration_s = ?, present_s = ?, posture_fav = ?, alert_count = ?,"
-                " avg_dist = ?, avg_light = ?, avg_post = ?, avg_fat = ?, front_pct = ?, turned_s = ?, live = ?"
-                " WHERE id = ?",
+                " avg_dist = ?, avg_light = ?, avg_post = ?, avg_fat = ?, front_pct = ?, turned_s = ?, live = ?,"
+                " avg_mood = ?, top_mood = ?, mood_mix = ? WHERE id = ?",
                 (_iso(at), duration_s, present_s, posture_fav, n, st.get("avg_dist"), st.get("avg_light"),
                  st.get("avg_post"), st.get("avg_fat"), st.get("front_pct"), st.get("turned_s"), int(live),
-                 session_id))
+                 st.get("avg_mood"), st.get("top_mood"),
+                 json.dumps(st["mood_mix"]) if st.get("mood_mix") else None, session_id))
 
     def end_session(self, session_id: int, end: datetime, duration_s: int,
                     present_s: int | None, posture_fav: float | None, stats: dict[str, Any] | None = None) -> None:
@@ -178,6 +195,8 @@ class Store:
                 "counts": counts, "sample": bool(r["sample"]), "live": bool(r["live"]),
                 "avg_dist": r["avg_dist"], "avg_light": r["avg_light"], "avg_post": r["avg_post"],
                 "avg_fat": r["avg_fat"], "front_pct": r["front_pct"], "turned_s": r["turned_s"],
+                "avg_mood": r["avg_mood"], "top_mood": r["top_mood"],
+                "mood_mix": json.loads(r["mood_mix"]) if r["mood_mix"] else {},
             })
         return out
 
@@ -190,11 +209,13 @@ class Store:
         mins = []
         for m in self.db.execute(
                 "SELECT substr(captured_at, 1, 16) AS t, AVG(posture_score) AS p, AVG(fatigue_score) AS f,"
+                " AVG(mood_valence) AS a,"
                 " AVG(distance_cm) AS d,"
                 " 100.0 * SUM(CASE WHEN head_pose IN ('front', 'down') THEN 1 ELSE 0 END)"
                 "   / NULLIF(SUM(CASE WHEN head_pose IS NOT NULL THEN 1 ELSE 0 END), 0) AS h"
                 " FROM measurement WHERE session_id = ? GROUP BY t ORDER BY t", (row["id"],)):
-            mins.append({"t": datetime.fromisoformat(m["t"]), "p": m["p"], "f": m["f"], "d": m["d"], "h": m["h"]})
+            mins.append({"t": datetime.fromisoformat(m["t"]), "p": m["p"], "f": m["f"], "d": m["d"], "h": m["h"],
+                         "a": m["a"]})
         info = {"start": datetime.fromisoformat(row["start_at"]), "duration_s": row["duration_s"],
                 "live": bool(row["live"])}
         return info, mins
@@ -212,12 +233,14 @@ class Store:
             w = csv.writer(fh)
             w.writerow(["inicio", "fuente", "duracion_s", "presente_s", "avisos", *kinds, "buena_postura_pct",
                         "distancia_media_cm", "luz_media", "postura_media", "cabeza_frente_pct",
-                        "cabeza_girada_s", "cansancio_medio", "ejemplo"])
+                        "cabeza_girada_s", "cansancio_medio", "animo_medio", "animo_dominante",
+                        *(f"animo_{k}_s" for k in MOODS), "ejemplo"])
             for r in sorted(rows, key=lambda x: x["start"]):
                 w.writerow([r["start"].isoformat(), r["source"], r["duration_s"], r["present_s"],
                             sum(r["counts"].values()), *(r["counts"].get(k, 0) for k in kinds), r["fav"],
                             r["avg_dist"], r["avg_light"], r["avg_post"], r["front_pct"], r["turned_s"],
-                            r["avg_fat"], int(r["sample"])])
+                            r["avg_fat"], r["avg_mood"], r["top_mood"],
+                            *(r["mood_mix"].get(k, 0) for k in MOODS), int(r["sample"])])
         return len(rows)
 
     def has_samples(self) -> bool:
@@ -245,4 +268,6 @@ class Store:
             self.end_session(sid, start + timedelta(minutes=mins), mins * 60,
                              round(mins * 60 * (0.84 + i % 3 * 0.05)), fav,
                              {"avg_dist": dist, "avg_post": fav - 6, "front_pct": None if esp else front,
-                              "avg_fat": None if esp else fat})
+                              "avg_fat": None if esp else fat,
+                              **({} if esp else {"avg_mood": SAMPLE_MOODS[i][0], "top_mood": SAMPLE_MOODS[i][1],
+                                                 "mood_mix": SAMPLE_MOODS[i][2]})})

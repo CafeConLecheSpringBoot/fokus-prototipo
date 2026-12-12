@@ -11,6 +11,7 @@ from datetime import datetime
 from .face import head_info
 from .fatigue import fatigue_score
 from .model import ALERTS, Reading, Settings
+from .mood import MOODS, MoodLabeler, valence
 from .rules import Pomodoro, RuleEngine
 from .storage import Store
 
@@ -28,6 +29,7 @@ class TickResult:
     break_over: bool = False
     head: tuple[str, bool, str, str] | None = None
     head_cam: tuple[float | None, float | None] = (None, None)
+    mood_calib: int = 0
 
 
 class Session:
@@ -52,14 +54,23 @@ class Session:
         self.paused = False
         # sumas para las medias que se guardan con la sesión
         self.agg = {"d": 0.0, "dn": 0, "l": 0.0, "ln": 0, "p": 0.0, "pn": 0, "f": 0.0, "fn": 0,
-                    "hn": 0, "front": 0, "turned": 0}
+                    "hn": 0, "front": 0, "turned": 0, "m": 0.0, "mn": 0}
+        self.mood_s = {k: 0 for k in MOODS}     # segundos con cada ánimo
+        self.mood_label = MoodLabeler()
+        self.mood_sc: dict[str, float] | None = None
 
     def stats(self) -> dict:
         a = self.agg
         avg = lambda s_, n: round(s_ / n, 1) if n else None  # noqa: E731
         return {"avg_dist": avg(a["d"], a["dn"]), "avg_light": avg(a["l"], a["ln"]),
                 "avg_post": avg(a["p"], a["pn"]), "avg_fat": avg(a["f"], a["fn"]),
-                "front_pct": round(a["front"] / a["hn"] * 100) if a["hn"] else None, "turned_s": a["turned"]}
+                "front_pct": round(a["front"] / a["hn"] * 100) if a["hn"] else None, "turned_s": a["turned"],
+                "avg_mood": avg(a["m"], a["mn"]), "top_mood": self.top_mood(),
+                "mood_mix": {k: v for k, v in self.mood_s.items() if v}}
+
+    def top_mood(self) -> str | None:
+        k = max(self.mood_s, key=lambda x: self.mood_s[x])
+        return k if self.mood_s[k] else None
 
     def fav_pct(self) -> float | None:
         return round(self.fav / self.n * 100) if self.n else None
@@ -122,6 +133,7 @@ class Session:
             "headPose": info[0] if info else None,
             "fatigueScore": None, "eyesClosedSec": None, "perclos": None, "blinkRate": None,
             "blinkMs": None, "longBlinksMin": None, "microsleeps5m": None, "yawns5m": None, "nods5m": None,
+            "moodLabel": None, "moodValence": None, "moodScores": None,
             "qualityFlags": dict(r.flags),
         }
         if f is not None and not f.calib_left:
@@ -131,6 +143,15 @@ class Session:
                      blinkRate=round(f.blink_rate), blinkMs=round(f.blink_ms),
                      longBlinksMin=round(f.long_blinks, 1), microsleeps5m=f.micro, yawns5m=f.yawns, nods5m=f.nods)
             p["qualityFlags"]["eyeDataValid"] = round(f.valid, 2)
+        m = r.mood if r.present else None
+        if m is not None and m.calib_left:
+            res.mood_calib = m.calib_left
+        elif m is not None and m.scores:
+            prev = self.mood_sc
+            self.mood_sc = dict(m.scores) if prev is None else {k: prev[k] * 0.5 + m.scores[k] * 0.5 for k in m.scores}
+            lab = self.mood_label.update(self.mood_sc)
+            p.update(moodLabel=lab, moodValence=valence(self.mood_sc),
+                     moodScores={k: round(v, 2) for k, v in self.mood_sc.items()})
         res.payload = p
 
         raised += self.rules.evaluate(p, s, now, r.present)
@@ -141,7 +162,8 @@ class Session:
                 self.fav += 1
         a = self.agg
         for key, v, cond in (("d", p["distanceCm"], True), ("l", p["lightEstimate"], r.present),
-                             ("p", p["postureScore"], True), ("f", p["fatigueScore"], True)):
+                             ("p", p["postureScore"], True), ("f", p["fatigueScore"], True),
+                             ("m", p["moodValence"], True)):
             if v is not None and cond:
                 a[key] += v
                 a[key + "n"] += 1
@@ -149,6 +171,8 @@ class Session:
             a["hn"] += 1
             a["front"] += info[0] in ("front", "down")
             a["turned"] += info[1]
+        if p["moodLabel"]:
+            self.mood_s[p["moodLabel"]] += 1
 
         mid = None
         if raised or self.sec % MEASURE_EVERY_S == 0:

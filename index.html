@@ -65,8 +65,7 @@ p{margin:0}
 .t-info{--tone:var(--violet);--tonebg:var(--vibg)}
 .t-idle{--tone:var(--navy);--tonebg:var(--soft)}
 /* comprobaciones */
-.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:16px 0}
-@media(max-width:1239px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
 @media(max-width:760px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.tiles{grid-template-columns:minmax(0,1fr)}}
 .tile{display:flex;flex-direction:column;gap:6px;padding:16px 18px}
@@ -79,7 +78,9 @@ p{margin:0}
 .tile .vrow{display:flex;align-items:center;gap:10px}
 .tile .v{font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.15;flex:1}
 .tile .h{font-size:14px;color:var(--mute);min-height:2.6em}
-.compass{width:52px;height:52px;flex:none}
+.compass,.mface{width:52px;height:52px;flex:none}
+.mood .top{display:flex;align-items:center;gap:10px}.mmix{display:flex;height:30px;border-radius:8px;overflow:hidden;background:var(--soft);margin:12px 0 8px}
+.mmix i{display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700;font-style:normal;min-width:0;overflow:hidden}
 .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .bar i{display:block;height:100%;width:0;border-radius:3px;background:var(--teal);transition:width .5s}
 .tile details{font-size:13px;color:var(--mute);margin-top:2px}
@@ -220,6 +221,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   <symbol id="i-post" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2.5"/><path d="M12 7.5v8M8 11h8M9 22l3-6.5 3 6.5"/></symbol>
   <symbol id="i-head" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20v-3.5A7 7 0 1 1 18 11l1.5 3H18v2a2 2 0 0 1-2 2h-1v2"/><path d="M3 6.5a4 4 0 0 1 2-2.5"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-smile" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 14.5s1.5 2 4 2 4-2 4-2"/><path d="M9 9.5h.01M15 9.5h.01"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/></symbol>
@@ -317,17 +319,20 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
     <div class="card kpi"><small>Con la cabeza de frente</small><b id="k-head">–</b><span id="k-head-s">Del tiempo medido</span></div>
     <div class="card kpi"><small>Cansancio medio</small><b id="k-fat">–</b><span>De 0 (despierto) a 100</span></div>
   </div>
+  <div class="card mood"><div class="top"><h2 style="flex:1">Tu ánimo esta semana</h2><span class="muted" id="k-mood"></span></div>
+    <div class="mmix" id="mmix"></div><div class="leg" id="mleg"></div>
+    <p class="muted" style="margin-top:6px;font-size:13px"><b>Estimación a partir de tus gestos, no un diagnóstico.</b> Solo con la cámara; se guardan números, nunca imágenes.</p></div>
   <div class="half">
     <div class="card"><h2>Tiempo frente a la pantalla</h2><div class="bars" id="tbars"></div><div class="days" id="tdays"></div></div>
     <div class="card"><h2>Avisos por día</h2><div class="bars" id="bars"></div><div class="days" id="days"></div><div class="leg" id="leg"></div></div>
   </div>
   <div class="two">
     <div class="card"><h2>Tu última sesión, minuto a minuto</h2><p class="muted" id="last-s"></p><div class="fig" id="lchart"><svg role="img" aria-label="Postura, cabeza de frente y cansancio de la última sesión"></svg></div>
-      <div class="leg"><span><i class="ln" style="background:var(--teal)"></i>Postura</span><span><i class="ln" style="background:var(--navy)"></i>Cabeza de frente</span><span><i class="ln" style="background:var(--violet)"></i>Cansancio</span></div></div>
+      <div class="leg"><span><i class="ln" style="background:var(--teal)"></i>Postura</span><span><i class="ln" style="background:var(--navy)"></i>Cabeza de frente</span><span><i class="ln" style="background:var(--violet)"></i>Cansancio</span><span><i class="ln" style="background:#d0607a"></i>Ánimo</span></div></div>
     <div class="card"><h2>Qué puedes mejorar</h2><div class="tips" id="tips"></div></div>
   </div>
   <details class="card tech"><summary>Historial de sesiones</summary>
-    <div class="scroll" style="margin-top:8px"><table><thead><tr><th>Inicio</th><th>Cómo se midió</th><th class="n">Duración</th><th class="n">Avisos</th><th class="n">Buena postura</th><th class="n">Distancia</th><th class="n">De frente</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="scroll" style="margin-top:8px"><table><thead><tr><th>Inicio</th><th>Cómo se midió</th><th class="n">Duración</th><th class="n">Avisos</th><th class="n">Buena postura</th><th class="n">Distancia</th><th class="n">De frente</th><th>Ánimo</th></tr></thead><tbody id="rows"></tbody></table></div>
     <p class="muted" id="samplenote" style="margin-top:8px">Las sesiones marcadas como ejemplo son datos de demostración.</p>
   </details>
 </section>
@@ -376,8 +381,14 @@ const T={dist:{n:'Distancia',i:'dist',m:'Estás muy cerca de la pantalla',r:'Éc
   head:{n:'Cabeza',i:'head',m:'Tienes la cabeza girada',r:'Pon la pantalla justo delante de ti para no forzar el cuello.',c:'var(--navy)'},
   brk:{n:'Descanso',i:'clock',m:'Hora de descansar',r:'Levántate, estira y mira lejos unos minutos.',c:'#9aa9b8'},
   sleep:{n:'Sueño',i:'moon',m:'¿Te estás durmiendo?',r:'Llevas varios segundos con los ojos cerrados. Levántate o bebe agua.',c:'var(--violet)'},
-  fatigue:{n:'Cansancio',i:'eye',m:'Se te ve cansado',r:'Haz una pausa de 5 minutos: camina un poco o mira por la ventana.',c:'#a07ce0'}};
-const SRC={cam:{mode:'WEBCAM',i:'cam',t:'Con mi cámara',d:'Recomendado. Mide distancia, luz, postura, cabeza y cansancio con la webcam.'},
+  fatigue:{n:'Cansancio',i:'eye',m:'Se te ve cansado',r:'Haz una pausa de 5 minutos: camina un poco o mira por la ventana.',c:'#a07ce0'},
+  mood:{n:'Tensión',i:'smile',m:'Llevas un rato con el gesto tenso',r:'Suelta los hombros, relaja la mandíbula y respira hondo tres veces.',c:'#d0607a'}};
+/* Estado de ánimo (estimación por gestos). Misma lógica que desktop/fokus/mood.py. */
+const MOODS={happy:['Contento','Sonríes: se te ve de buen humor.','#0c8f86'],calm:['Tranquilo','Expresión relajada, sin gestos de tensión.','#7fb8d6'],
+  focus:['Concentrado','Frunces un poco el ceño, como cuando te concentras.','#2a4a68'],tense:['Tenso','Ceño fruncido y labios apretados. Suelta los hombros y respira hondo.','#d0607a'],
+  low:['Desanimado','Comisuras hacia abajo y cejas caídas. Una pausa corta puede ayudar.','#6a4cc0'],surprise:['Sorprendido','Cejas arriba y ojos muy abiertos.','#b86e0b']};
+const MOOD_ORDER=Object.keys(MOODS),MFEAT=['smile','frown','bdown','binner','bouter','press','sneer','wide'];
+const SRC={cam:{mode:'WEBCAM',i:'cam',t:'Con mi cámara',d:'Recomendado. Mide distancia, luz, postura, cabeza, cansancio y ánimo con la webcam.'},
   sim:{mode:'SIMULATED',i:'flask',t:'Modo demostración',d:'Sin cámara. Simulas situaciones para ver cómo funciona.'},
   esp:{mode:'ESP32',i:'chip',t:'Sensores ESP32',d:'Distancia, luz y postura con sensores (aquí, simulados). No ve la cabeza ni los ojos.'}};
 const SRCN={WEBCAM:'Cámara',SIMULATED:'Demostración',ESP32:'Sensores'};
@@ -392,7 +403,8 @@ const total=c=>Object.values(c||{}).reduce((a,b)=>a+b,0);
 function seed(){const out=[],now=new Date(),d=[[3,1,2,1,108,82,66,78,22],[5,2,1,3,135,74,61,70,31],[2,0,1,2,96,88,68,84,18],[6,3,4,4,152,69,57,63,38],[1,1,0,1,64,91,70,88,15],[4,2,2,2,121,79,63,75,27]];
   d.forEach((r,i)=>{const t=new Date(now.getFullYear(),now.getMonth(),now.getDate()-6+i,9+i%3,15).getTime();
     out.push({id:'ej'+i,start:t,sec:r[4]*60,src:i%4==3?'ESP32':'WEBCAM',counts:{dist:r[0],light:r[1],post:r[2],brk:r[3],head:i%3},fav:r[5],pres:Math.round(r[4]*60*(.84+i%3*.05)),
-      avgDist:r[6],front:i%4==3?null:r[7],avgFat:i%4==3?null:r[8],avgPost:r[5]-6,sample:true,mins:[]})});return out}
+      avgDist:r[6],front:i%4==3?null:r[7],avgFat:i%4==3?null:r[8],avgPost:r[5]-6,sample:true,mins:[],...(i%4==3?{}:{avgMood:SM[i][0],topMood:SM[i][1],moodMix:SM[i][2]})})});return out}
+const SM=[[58,'calm',{calm:3600,happy:1500,focus:1200,tense:180}],[47,'focus',{focus:3900,calm:2600,tense:1100,happy:500}],[63,'happy',{happy:2500,calm:2300,focus:800}],[50,'calm',{}],[66,'happy',{happy:1900,calm:1500,surprise:200}],[44,'focus',{focus:3000,tense:1700,calm:1900,low:600}]];
 let canStore=true;try{localStorage.setItem('fokus.t','1');localStorage.removeItem('fokus.t')}catch(e){canStore=false}
 let st={settings:{...DEF},cal:null,source:'sim',history:null,welcomed:false};
 try{let j=canStore&&JSON.parse(localStorage.getItem(KEY)||'null');
@@ -457,7 +469,8 @@ function camLoop(){
         const ear=(D(159,145)/D(33,133)+D(386,374)/D(263,362))/2;
         const pose=M?{pitch:g.mp,yaw:g.my}:{pitch:g.pitch*200,yaw:0};
         r.jaw=jaw!=null?jaw:Math.min(1,D(13,14)/D(61,291)/.9);
-        feedEye({lid:bL!=null&&bR!=null?(bL+bR)/2:null,ear,jaw:r.jaw,pose},Date.now());}
+        feedEye({lid:bL!=null&&bR!=null?(bL+bR)/2:null,ear,jaw:r.jaw,pose},Date.now());
+        if(bs){const bd={};bs.forEach(c=>bd[c.categoryName]=c.score);feedMood(bd,r.jaw,Date.now())}}
       else lostFace()}
     cam.last=r;
   }
@@ -486,6 +499,23 @@ function feedEye(o,t){
   else if(dp<6){if(t-fat.nod<=4000)fat.nods.push(t);fat.nod=null}else if(t-fat.nod>4000)fat.nod=null;
   fat.blinks=fat.blinks.filter(x=>x[0]>t-6e4);fat.yawns=fat.yawns.filter(x=>x>t-3e5);fat.nods=fat.nods.filter(x=>x>t-3e5);fat.micro=fat.micro.filter(x=>x>t-3e5);
 }
+const MOOD_CAL=1e4,mood={};
+function resetMood(){Object.assign(mood,{t0:null,cal:[],base:null,ema:null})}
+resetMood();
+function mfeat(b){if(!b||b.mouthSmileLeft==null)return null;const g=k=>b[k]||0,a=(x,y)=>(g(x)+g(y))/2;
+  return{smile:a('mouthSmileLeft','mouthSmileRight'),frown:a('mouthFrownLeft','mouthFrownRight'),bdown:a('browDownLeft','browDownRight'),binner:g('browInnerUp'),bouter:a('browOuterUpLeft','browOuterUpRight'),press:a('mouthPressLeft','mouthPressRight'),sneer:a('noseSneerLeft','noseSneerRight'),wide:a('eyeWideLeft','eyeWideRight')}}
+function mscores(d){const happy=cl(d.smile/.3),tense=cl((d.bdown+.8*d.press+d.sneer)/.4);
+  return{happy,focus:cl(d.bdown/.15)*(1-tense),tense,low:cl((d.frown+.6*d.binner)/.25)*(1-happy),surprise:cl((d.wide+.6*d.binner+.6*d.bouter)/.4)*(1-tense)}}
+const mtop=sc=>{const k=Object.keys(sc).reduce((a,b)=>sc[b]>sc[a]?b:a);return sc[k]>=.35?k:'calm'};
+const mval=sc=>Math.round(Math.max(0,Math.min(100,50+45*(sc.happy||0)-30*(sc.tense||0)-40*(sc.low||0)+5*(sc.surprise||0))));
+function feedMood(b,jaw,t){
+  const f=mfeat(b);if(!f||(jaw!=null&&jaw>.5))return;
+  if(!mood.base){if(mood.t0==null)mood.t0=t;mood.cal.push(f);
+    if(t-mood.t0>=MOOD_CAL&&mood.cal.length>=30){mood.base={};MFEAT.forEach(k=>mood.base[k]=med(mood.cal.map(x=>x[k])));mood.cal=[]}return}
+  MFEAT.forEach(k=>{if(f[k]<mood.base[k])mood.base[k]+=(f[k]-mood.base[k])*.01});
+  const d={};MFEAT.forEach(k=>d[k]=Math.max(0,f[k]-mood.base[k]));const sc=mscores(d);
+  mood.ema=mood.ema?Object.fromEntries(Object.keys(sc).map(k=>[k,mood.ema[k]*.92+sc[k]*.08])):sc}
+const moodState=t=>mood.base?{scores:{...(mood.ema||{})}}:{calib:Math.max(1,Math.ceil((MOOD_CAL-(mood.t0==null?0:t-mood.t0))/1e3))};
 function fatigue(t){
   if(!fat.base)return{calib:Math.max(1,Math.ceil((CAL_MS-(fat.t0==null?0:t-fat.t0))/1e3))};
   let tv=0,tc=0,ta=0;fat.hist.forEach(h=>{ta+=h[1];if(h[2]){tv+=h[1];if(h[3])tc+=h[1]}});
@@ -500,20 +530,22 @@ function fscore(f,onMin){
 }
 
 /* ---------- lectura de la fuente ---------- */
-const sim={d:64,l:58,p:86,yaw:0,roll:0,away:false,sleep:null,drowsy:false,yawns:[],nods:[]};
+const sim={d:64,l:58,p:86,yaw:0,roll:0,away:false,sleep:null,drowsy:false,yawns:[],nods:[],mood:'calm'};
+const SIMFACE={calm:{},happy:{smile:.4},focus:{bdown:.15},tense:{bdown:.3,press:.25},low:{frown:.22,binner:.15},surprise:{wide:.3,binner:.2,bouter:.2}};
 const jit=(v,a)=>v+(Math.random()-.5)*a;
 function read(){
   const t=Date.now();
   if(st.source==='cam'){const r=cam.last;if(!r)return{dist:null,light:null,post:null,head:null,present:false,fat:null,flags:{faceDetected:false,cameraReady:false}};
     const present=cam.lm?r.face:true;
-    return{dist:r.dist,light:r.light,post:r.post,head:r.head,present,fat:present&&cam.lm?fatigue(t):null,flags:{faceDetected:r.face,calibrated:!!st.cal,landmarks:!!cam.lm}}}
+    return{dist:r.dist,light:r.light,post:r.post,head:r.head,present,fat:present&&cam.lm?fatigue(t):null,mood:r.face&&cam.lm?moodState(t):null,flags:{faceDetected:r.face,calibrated:!!st.cal,landmarks:!!cam.lm}}}
   const esp=st.source==='esp',f=esp?{sensors:['HC-SR04','LDR','flex'],simulated:true}:{simulated:true};
   sim.yawns=sim.yawns.filter(x=>x>t-3e5);sim.nods=sim.nods.filter(x=>x>t-3e5);
   if(sim.away)return{dist:null,light:Math.round(jit(sim.l,4)),post:null,head:null,present:false,fat:null,flags:{...f,faceDetected:false}};
   const dz=sim.drowsy,fz=esp?null:{calib:0,closedFor:sim.sleep?(t-sim.sleep)/1e3:0,perclos:sim.sleep?Math.min(100,40+(t-sim.sleep)/1e3*5):Math.max(0,jit(dz?20:4,3)),blinkRate:Math.round(jit(dz?9:15,3)),blinkMs:jit(dz?390:170,30),longBlinks:dz?jit(5,1.5):jit(.3,.4),micro:dz?2:0,yawns:sim.yawns.length,nods:sim.nods.length,valid:1};
   const nod=sim.nods.some(x=>x>t-2500),yw=jit(sim.yaw,2.5),pt=jit(nod?24:(100-sim.p)/4,2),rl=jit(sim.roll,1.5);
   const head=esp?null:{yaw:yw,pitch:pt,roll:rl,camYaw:Math.abs(yw+3),camPitch:Math.abs(pt+8)};
-  return{dist:jit(sim.d,2.4),light:Math.round(jit(sim.l,4)),post:Math.max(0,Math.min(100,jit(sim.p,5))),head,present:true,fat:fz,flags:f};
+  const fc=SIMFACE[sim.mood]||{},md=esp?null:{scores:mscores(Object.fromEntries(MFEAT.map(k=>[k,Math.max(0,jit(fc[k]??.02,.04))])))};
+  return{dist:jit(sim.d,2.4),light:Math.round(jit(sim.l,4)),post:Math.max(0,Math.min(100,jit(sim.p,5))),head,present:true,fat:fz,mood:md,flags:f};
 }
 const ema={};
 const sm=(k,v)=>v==null?(ema[k]=null):(ema[k]=ema[k]==null?v:ema[k]*.6+v*.4);
@@ -528,12 +560,12 @@ function headInfo(y,p,r){
 
 /* ---------- sesión, reglas (con silencio) y Pomodoro ---------- */
 let ses=null,clock=0,last=null;const RS={},mute={};let dndUntil=0;
-const RULES=['dist','light','post','head','sleep','fatigue'];
+const RULES=['dist','light','post','head','sleep','fatigue','mood'];
 function newSes(){
   const now=Date.now();
-  ses={id:'s'+now,num:Math.floor(now/1000)%100000,start:now,sec:0,phase:'work',left:S().pomo*60,alerts:[],counts:{dist:0,light:0,post:0,head:0,brk:0,sleep:0,fatigue:0},n:0,fav:0,series:[],paused:false,src:SRC[st.source].mode,pres:0,away:0,awaySince:null,streak:0,fs:null,
-    agg:{d:0,dn:0,l:0,ln:0,p:0,pn:0,f:0,fn:0,hn:0,front:0,turned:0},mins:[],mb:null};
-  RULES.forEach(k=>RS[k]={});resetFat();
+  ses={id:'s'+now,num:Math.floor(now/1000)%100000,start:now,sec:0,phase:'work',left:S().pomo*60,alerts:[],counts:{dist:0,light:0,post:0,head:0,brk:0,sleep:0,fatigue:0,mood:0},n:0,fav:0,series:[],paused:false,src:SRC[st.source].mode,pres:0,away:0,awaySince:null,streak:0,fs:null,
+    agg:{d:0,dn:0,l:0,ln:0,p:0,pn:0,f:0,fn:0,hn:0,front:0,turned:0,m:0,mn:0},mins:[],mb:null,mix:{},msc:null,ml:{label:null,cand:null,n:0}};
+  RULES.forEach(k=>RS[k]={});resetFat();resetMood();
 }
 const muted=(k,now)=>k!=='sleep'&&((mute[k]||0)>now||dndUntil>now);
 function raise(k,now){
@@ -552,8 +584,12 @@ const pending=(k,now)=>{const r=RS[k];if(!r||r.since==null||(r.last&&r.last>=r.s
 function record(){
   const a=ses.agg,avg=(s,n,dp=0)=>n?+(s/n).toFixed(dp):null;
   return{id:ses.id,start:ses.start,sec:ses.sec,src:ses.src,counts:{...ses.counts},fav:ses.n?Math.round(ses.fav/ses.n*100):null,pres:ses.pres,
-    avgDist:avg(a.d,a.dn),avgLight:avg(a.l,a.ln),avgPost:avg(a.p,a.pn),avgFat:avg(a.f,a.fn),front:a.hn?Math.round(a.front/a.hn*100):null,turnedSec:a.turned,mins:ses.mins.slice(-600),live:true};
+    avgDist:avg(a.d,a.dn),avgLight:avg(a.l,a.ln),avgPost:avg(a.p,a.pn),avgFat:avg(a.f,a.fn),front:a.hn?Math.round(a.front/a.hn*100):null,turnedSec:a.turned,mins:ses.mins.slice(-600),live:true,
+    avgMood:avg(a.m,a.mn),topMood:topOf(ses.mix),moodMix:{...ses.mix}};
 }
+const topOf=mix=>{const k=Object.keys(mix||{}).filter(x=>mix[x]>0).sort((a,b)=>mix[b]-mix[a])[0];return k||null};
+/* La etiqueta solo cambia si la nueva emoción se mantiene 3 lecturas seguidas. */
+function mlabel(L,sc){const k=mtop(sc);if(L.label==null||k===L.label){L.label=k;L.cand=null;L.n=0}else if(k===L.cand){if(++L.n>=3){L.label=k;L.cand=null;L.n=0}}else{L.cand=k;L.n=1}return L.label}
 function persist(final){
   if(!ses||ses.sec<5)return;
   const r=record();r.live=!final;const i=st.history.findIndex(x=>x.id===r.id);
@@ -565,10 +601,10 @@ addEventListener('pagehide',()=>persist(true));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')persist(false)});
 function minute(p,front){
   const now=Date.now(),b=ses.mb;
-  if(!b||now-b.t>=6e4){if(b&&b.c)ses.mins.push({t:b.t,d:b.dn?Math.round(b.d/b.dn):null,p:b.pn?Math.round(b.p/b.pn):null,f:b.fn?Math.round(b.f/b.fn):null,h:b.hn?Math.round(b.h/b.hn*100):null,pr:Math.round(b.pr/b.c*100)});
-    ses.mb={t:now,c:0,d:0,dn:0,p:0,pn:0,f:0,fn:0,h:0,hn:0,pr:0}}
+  if(!b||now-b.t>=6e4){if(b&&b.c)ses.mins.push({t:b.t,d:b.dn?Math.round(b.d/b.dn):null,p:b.pn?Math.round(b.p/b.pn):null,f:b.fn?Math.round(b.f/b.fn):null,h:b.hn?Math.round(b.h/b.hn*100):null,a:b.an?Math.round(b.a/b.an):null,pr:Math.round(b.pr/b.c*100)});
+    ses.mb={t:now,c:0,d:0,dn:0,p:0,pn:0,f:0,fn:0,h:0,hn:0,a:0,an:0,pr:0}}
   const m=ses.mb;m.c++;if(p.present)m.pr++;
-  if(p.distanceCm!=null){m.d+=p.distanceCm;m.dn++}if(p.postureScore!=null){m.p+=p.postureScore;m.pn++}if(p.fatigueScore!=null){m.f+=p.fatigueScore;m.fn++}if(front!=null){m.h+=front?1:0;m.hn++}
+  if(p.distanceCm!=null){m.d+=p.distanceCm;m.dn++}if(p.postureScore!=null){m.p+=p.postureScore;m.pn++}if(p.fatigueScore!=null){m.f+=p.fatigueScore;m.fn++}if(front!=null){m.h+=front?1:0;m.hn++}if(p.moodValence!=null){m.a+=p.moodValence;m.an++}
 }
 function tick(){
   if(!ses||ses.paused)return;
@@ -583,8 +619,11 @@ function tick(){
   const hi=headInfo(hy,hp,hr);
   const p={sessionId:ses.num,capturedAt:new Date(now).toISOString(),sourceMode:SRC[st.source].mode,present:m.present,distanceCm:dist==null?null:+dist.toFixed(1),lightEstimate:light==null?null:Math.round(light),postureScore:post==null?null:Math.round(post),
     headYawDeg:hy==null?null:Math.round(hy),headPitchDeg:hp==null?null:Math.round(hp),headRollDeg:hr==null?null:Math.round(hr),headToCameraDeg:hcy==null?null:Math.round(Math.hypot(hcy,hcp||0)),headPose:hi?hi.k:null,
-    fatigueScore:null,eyesClosedSec:null,perclos:null,blinkRate:null,blinkMs:null,longBlinksMin:null,microsleeps5m:null,yawns5m:null,nods5m:null,qualityFlags:m.flags};
-  let why=[];
+    fatigueScore:null,eyesClosedSec:null,perclos:null,blinkRate:null,blinkMs:null,longBlinksMin:null,microsleeps5m:null,yawns5m:null,nods5m:null,moodLabel:null,moodValence:null,moodScores:null,qualityFlags:m.flags};
+  let why=[],mcal=0;const md=m.present?m.mood:null;
+  if(md&&md.calib)mcal=md.calib;
+  else if(md&&md.scores&&Object.keys(md.scores).length){const q=ses.msc;ses.msc=q?Object.fromEntries(Object.keys(md.scores).map(k=>[k,q[k]*.5+md.scores[k]*.5])):{...md.scores};
+    const lab=mlabel(ses.ml,ses.msc);Object.assign(p,{moodLabel:lab,moodValence:mval(ses.msc),moodScores:Object.fromEntries(Object.entries(ses.msc).map(([k,v])=>[k,Math.round(v*100)/100]))})}
   if(f&&!f.calib){const fr=fscore(f,ses.streak/60);ses.fs=ses.fs==null?fr.score:ses.fs*.9+fr.score*.1;why=fr.why;
     Object.assign(p,{fatigueScore:Math.round(ses.fs),eyesClosedSec:+f.closedFor.toFixed(1),perclos:Math.round(f.perclos),blinkRate:Math.round(f.blinkRate),blinkMs:Math.round(f.blinkMs),longBlinksMin:+f.longBlinks.toFixed(1),microsleeps5m:f.micro,yawns5m:f.yawns,nods5m:f.nods});
     p.qualityFlags={...p.qualityFlags,eyeDataValid:Math.round(f.valid*100)/100}}
@@ -595,13 +634,14 @@ function tick(){
   rule('head',hi?1:null,hi&&hi.bad,hi&&!hi.bad,now,Math.max(20,s.persist));
   rule('sleep',p.eyesClosedSec,p.eyesClosedSec>=s.sleepSec,p.eyesClosedSec<.3,now,0,15);
   rule('fatigue',p.fatigueScore,p.fatigueScore>=s.fatMax,p.fatigueScore<s.fatMax-10,now,20,300);
+  rule('mood',p.moodLabel,p.moodLabel==='tense',p.moodLabel!=null&&p.moodLabel!=='tense',now,120,900);
   ses.series.push(p.distanceCm);if(ses.series.length>180)ses.series.shift();
   if(p.postureScore!=null){ses.n++;if(p.postureScore>=s.posMin)ses.fav++}
-  const a=ses.agg;if(p.distanceCm!=null){a.d+=p.distanceCm;a.dn++}if(p.lightEstimate!=null&&m.present){a.l+=p.lightEstimate;a.ln++}if(p.postureScore!=null){a.p+=p.postureScore;a.pn++}if(p.fatigueScore!=null){a.f+=p.fatigueScore;a.fn++}
+  const a=ses.agg;if(p.distanceCm!=null){a.d+=p.distanceCm;a.dn++}if(p.lightEstimate!=null&&m.present){a.l+=p.lightEstimate;a.ln++}if(p.postureScore!=null){a.p+=p.postureScore;a.pn++}if(p.fatigueScore!=null){a.f+=p.fatigueScore;a.fn++}if(p.moodValence!=null){a.m+=p.moodValence;a.mn++;ses.mix[p.moodLabel]=(ses.mix[p.moodLabel]||0)+1}
   const front=hi?hi.k==='front'||hi.k==='down':null;if(hi){a.hn++;if(front)a.front++;if(hi.bad)a.turned++}
   minute(p,front);
   if(ses.sec%10===0)persist(false);
-  last={p,f,why,away,now,hi,hc:{y:hcy,p:hcp}};
+  last={p,f,why,away,now,hi,hc:{y:hcy,p:hcp},mcal};
   render();
 }
 
@@ -611,6 +651,14 @@ function compass(y,p,r,state){
   return'<svg class="compass" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23" fill="var(--soft)" stroke="var(--line)"/><circle cx="26" cy="26" r="'+(S().headMax/45*16).toFixed(1)+'" fill="none" stroke="var(--line)" stroke-dasharray="3 3"/><line x1="26" y1="4" x2="26" y2="48" stroke="var(--line)"/><line x1="4" y1="26" x2="48" y2="26" stroke="var(--line)"/>'
     +(y==null?'':'<g transform="rotate('+(-(r||0)).toFixed(0)+' '+cx.toFixed(1)+' '+cy.toFixed(1)+')"><ellipse cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" rx="7" ry="8.5" fill="'+col+'"/><line x1="'+(cx-4).toFixed(1)+'" x2="'+(cx+4).toFixed(1)+'" y1="'+(cy-2).toFixed(1)+'" y2="'+(cy-2).toFixed(1)+'" stroke="var(--card)" stroke-width="1.6"/></g>')+'</svg>';
 }
+function moodFace(k){
+  if(!k)return'<svg class="mface" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23" fill="var(--soft)" stroke="var(--line)"/></svg>';
+  const S={happy:[6,0,0,0],calm:[1.5,0,0,0],focus:[0,2.5,0,0],tense:[-1.5,4.5,0,0],low:[-5,-3,0,0],surprise:[0,-1,1,1]}[k]||[1.5,0,0,0],[sm,br,wd,op]=S,up=wd?3:0,er=wd?3:2.3;
+  return'<svg class="mface" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23" fill="var(--soft)" stroke="var(--line)"/><circle cx="26" cy="26" r="18" fill="'+MOODS[k][2]+'"/>'
+    +'<g fill="#fff"><circle cx="19.5" cy="23.5" r="'+er+'"/><circle cx="32.5" cy="23.5" r="'+er+'"/></g><g stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none">'
+    +'<line x1="15.5" y1="'+(17.5-up)+'" x2="23" y2="'+(17.5+br/2-up)+'"/><line x1="36.5" y1="'+(17.5-up)+'" x2="29" y2="'+(17.5+br/2-up)+'"/>'
+    +(op?'<ellipse cx="26" cy="34" rx="3" ry="3.8" fill="#fff" stroke="none"/>':'<path d="M19.5 33 Q26 '+(33+sm)+' 32.5 33"/>')+'</g></svg>';
+}
 function checks(){
   const s=S(),L=last,now=Date.now();
   const base=(k,name,icon,help)=>({k,name,icon,help,state:'off',pill:'Sin datos',v:'–',h:'',bar:null});
@@ -618,8 +666,9 @@ function checks(){
     base('light','Luz','light','Es el brillo medio de la imagen de la cámara, de 0 a 100. No son lux: la cámara se ajusta sola a la luz.'),
     base('post','Postura','post','Comparamos la posición de tu cabeza con la que tenías al calibrar: si baja, se adelanta o se inclina, la postura empeora.'),
     base('head','Cabeza','head','Calculamos hacia dónde apunta tu cara: giro a izquierda o derecha, mirar arriba o abajo y ladeo. Avisamos si la mantienes girada más de '+s.headMax+'° un rato, porque fuerza el cuello.'),
-    base('fatigue','Cansancio','eye','Aprendemos cómo son tus ojos abiertos y vigilamos párpados pesados, parpadeos lentos, bostezos y cabezadas.')];
-  out[3].viz=compass(null,null,null,'off');
+    base('fatigue','Cansancio','eye','Aprendemos cómo son tus ojos abiertos y vigilamos párpados pesados, parpadeos lentos, bostezos y cabezadas.'),
+    base('mood','Ánimo','smile','Leemos gestos de tu cara (sonrisa, ceño, labios apretados, comisuras, cejas) comparados con tu cara en reposo. Es una estimación, no un diagnóstico, y solo se guardan números.')];
+  out[3].viz=compass(null,null,null,'off');out[5].viz=moodFace(null);
   if(!ses||!L)return out;
   const p=L.p,w=k=>{const x=pending(k,now);return x!=null?' Avisamos en '+x+' s.':''};
   if(p.distanceCm!=null){const ok=p.distanceCm>=s.minDist;Object.assign(out[0],{state:ok?'ok':'warn',pill:ok?'Bien':'Corrige',v:Math.round(p.distanceCm)+' cm',h:(ok?'Buena distancia.':'Demasiado cerca: ideal más de '+s.minDist+' cm.')+w('dist'),bar:cl((p.distanceCm-30)/60)})}
@@ -633,6 +682,11 @@ function checks(){
     Object.assign(out[4],{state:sl||sc>=s.fatMax?'bad':sc>=30?'warn':'ok',pill:sl?'¡Alerta!':sc>=s.fatMax?'Corrige':sc>=30?'Atención':'Bien',v:sl?'¡Despierta!':sc<30?'Despierto':sc<50?'Algo cansado':sc<70?'Cansado':'Muy cansado',
       h:L.why.length?'Por '+L.why.join(' y ')+'.':'Sin señales de cansancio.',bar:1-sc/100})}
   else if(st.source==='esp')out[4].h='Los sensores no pueden ver tus ojos.';
+  if(L.mcal)Object.assign(out[5],{pill:'Aprendiendo',v:'Calibrando',h:'Pon cara normal, sin gestos, '+L.mcal+' s.'});
+  else if(p.moodLabel){const k=p.moodLabel,tn=k==='tense',lw=k==='low';
+    Object.assign(out[5],{state:tn||lw?'warn':'ok',pill:tn?'Atención':lw?'Ánimo bajo':'Bien',v:MOODS[k][0],h:MOODS[k][1]+(tn?w('mood'):''),viz:moodFace(k),bar:p.moodValence/100})}
+  else if(st.source==='esp')out[5].h='Los sensores no pueden ver tu cara.';
+  else if(L.away)out[5].h='No te vemos.';
   return out;
 }
 function overall(cs){
@@ -644,10 +698,11 @@ function overall(cs){
   if(L.p.eyesClosedSec>=s.sleepSec)return{tone:'bad',i:'moon',t:T.sleep.m,d:T.sleep.r};
   if(ses.phase==='break')return{tone:'info',i:'clock',t:'Estás en tu descanso',d:'Aléjate de la pantalla y mueve el cuerpo. Te avisamos cuando toque volver.'};
   const bad=['fatigue','post','head','dist','light'].map(k=>cs.find(c=>c.k===k)).filter(c=>c.state==='warn'||c.state==='bad');
+  if(L.p.moodLabel==='tense'&&RS.mood&&RS.mood.last&&Date.now()-RS.mood.last<12e4)bad.push(cs.find(c=>c.k==='mood'));
   if(bad.length){const c=bad[0],k=c.k,others=bad.slice(1).map(x=>x.name.toLowerCase());
     return{tone:c.state==='bad'||RS[k]&&RS[k].last&&Date.now()-RS[k].last<6e4?'bad':'warn',i:T[k].i==='eye'?'eye':'alert',t:k==='head'&&L.hi&&L.hi.k==='tilt'?'Tienes la cabeza ladeada':T[k].m,d:(k==='head'&&L.hi&&L.hi.k==='tilt'?'Endereza el cuello y mira la pantalla de frente.':T[k].r)+(others.length?' También revisa: '+others.join(' y ')+'.':'')}}
   const calib=L.f&&L.f.calib;
-  return{tone:'ok',i:'check',t:'Todo en orden',d:'Buena distancia, buena luz, buena postura y la cabeza de frente. Sigue así.'+(calib?' Estamos aprendiendo cómo son tus ojos ('+L.f.calib+' s).':'')};
+  return{tone:'ok',i:'check',t:'Todo en orden',d:'Buena distancia, buena luz, buena postura y la cabeza de frente. Sigue así.'+(L.p.moodLabel==='low'?' Se te ve algo desanimado: quizá te venga bien una pausa corta.':L.p.moodLabel?' Se te ve '+MOODS[L.p.moodLabel][0].toLowerCase()+'.':'')+(calib?' Estamos aprendiendo cómo son tus ojos ('+L.f.calib+' s).':'')};
 }
 function render(){
   const cs=checks(),o=overall(cs),h=$('#hero');
@@ -658,7 +713,7 @@ function render(){
     if(dndUntil>Date.now())meta.push('<span>Avisos silenciados hasta las '+hm(dndUntil)+'</span>')}
   $('#hero-m').innerHTML=meta.join('');
   $('#tiles').innerHTML=cs.map(c=>'<div class="card tile"><div class="top">'+ico(c.icon)+esc(c.name)+'<span class="pill '+c.state+'">'+esc(c.pill)+'</span></div><div class="vrow"><div class="v">'+esc(c.v)+'</div>'+(c.viz||'')+'</div><div class="h">'+esc(c.h)+'</div>'
-    +(c.viz?'':c.bar!=null?'<div class="bar"><i style="width:'+Math.round(c.bar*100)+'%;background:var(--'+(c.state==='ok'?'teal':c.state==='bad'?'red':'amber')+')"></i></div>':'<div class="bar"></div>')
+    +(c.viz&&c.k!=='mood'?'':c.bar!=null?'<div class="bar"><i style="width:'+Math.round(c.bar*100)+'%;background:var(--'+(c.state==='ok'?'teal':c.state==='bad'?'red':'amber')+')"></i></div>':'<div class="bar"></div>')
     +'<details><summary>¿Cómo se mide?</summary><p>'+esc(c.help)+'</p></details></div>').join('');
   const L=last;
   $('#angles').innerHTML=[['Giro',L&&L.p.headYawDeg!=null?Math.abs(L.p.headYawDeg)+'° '+(L.p.headYawDeg>0?'izq.':L.p.headYawDeg<0?'der.':''):'–'],['Arriba / abajo',L&&L.p.headPitchDeg!=null?Math.abs(L.p.headPitchDeg)+'° '+(L.p.headPitchDeg>0?'abajo':L.p.headPitchDeg<0?'arriba':''):'–'],['Ladeo',L&&L.p.headRollDeg!=null?Math.abs(L.p.headRollDeg)+'°':'–'],
@@ -723,13 +778,15 @@ $('#toggle').onclick=()=>ses?end():begin();
 $('#pause').onclick=()=>{if(!ses)return;ses.paused=!ses.paused;render()};
 
 /* ---------- modo demostración ---------- */
-const SCEN=[['ok','Todo bien',()=>{Object.assign(sim,{d:64,l:58,p:86,yaw:0,roll:0,away:false,sleep:null,drowsy:false,yawns:[],nods:[]});syncSliders()}],
+const SCEN=[['ok','Todo bien',()=>{Object.assign(sim,{d:64,l:58,p:86,yaw:0,roll:0,away:false,sleep:null,drowsy:false,yawns:[],nods:[],mood:'calm'});syncSliders()}],
   ['near','Muy cerca',()=>{sim.d=42;syncSliders()}],['dark','Poca luz',()=>{sim.l=18;syncSliders()}],['slouch','Encorvado',()=>{sim.p=40;syncSliders()}],
   ['side','Miro a un lado',()=>{sim.yaw=sim.yaw>20?0:35;syncSliders()}],['tilt','Cabeza ladeada',()=>{sim.roll=sim.roll>10?0:20;syncSliders()}],
-  ['away','Me levanto',null,'away'],['drowsy','Con sueño',null,'drowsy'],['sleep','Cierro los ojos',null,'sleep'],['yawn','Bostezo',()=>sim.yawns.push(Date.now())],['nod','Cabezada',()=>sim.nods.push(Date.now())]];
+  ['away','Me levanto',null,'away'],['drowsy','Con sueño',null,'drowsy'],['sleep','Cierro los ojos',null,'sleep'],['yawn','Bostezo',()=>sim.yawns.push(Date.now())],['nod','Cabezada',()=>sim.nods.push(Date.now())],
+  ['m_happy','Sonrío',null,'m_happy'],['m_focus','Me concentro',null,'m_focus'],['m_tense','Me agobio',null,'m_tense'],['m_low','Desanimado',null,'m_low'],['m_surprise','Sorprendido',null,'m_surprise']];
 $('#chips').innerHTML=SCEN.map(([k,n,,t])=>'<button class="chip" data-k="'+k+'"'+(t?' aria-pressed="false"':'')+'>'+n+'</button>').join('');
 $('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const sc=SCEN.find(x=>x[0]===b.dataset.k);
-  if(sc[3]){const k=sc[3];if(k==='away')sim.away=!sim.away;else if(k==='drowsy')sim.drowsy=!sim.drowsy;else sim.sleep=sim.sleep?null:Date.now();b.setAttribute('aria-pressed',k==='away'?sim.away:k==='drowsy'?sim.drowsy:!!sim.sleep)}
+  if(sc[3]&&sc[3].startsWith('m_')){const mk=sc[3].slice(2);sim.mood=sim.mood===mk?'calm':mk;document.querySelectorAll('#chips [data-k^="m_"]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.k==='m_'+sim.mood))}
+  else if(sc[3]){const k=sc[3];if(k==='away')sim.away=!sim.away;else if(k==='drowsy')sim.drowsy=!sim.drowsy;else sim.sleep=sim.sleep?null:Date.now();b.setAttribute('aria-pressed',k==='away'?sim.away:k==='drowsy'?sim.drowsy:!!sim.sleep)}
   else{sc[2]();if(sc[0]==='ok')document.querySelectorAll('#chips [aria-pressed]').forEach(x=>x.setAttribute('aria-pressed','false'))}
   if(!ses)toast('Empieza una sesión','Pulsa «Empezar sesión» para ver cómo responde Fokus.','var(--teal)')});
 const SL=[['sd','d','od',' cm'],['sl','l','ol',''],['sp','p','op',''],['sy','yaw','oy','°'],['sr','roll','or','°']];
@@ -825,7 +882,7 @@ function lineChart(svg,mins){
   if(n<2){svg.innerHTML='<text x="'+W/2+'" y="'+H/2+'" text-anchor="middle">Hace falta al menos 2 minutos de sesión para dibujarla.</text>';return}
   const x=i=>m.l+(W-m.l-m.r)*i/(n-1),y=v=>m.t+(H-m.t-m.b)*(1-v/100);
   let g='';[0,50,100].forEach(v=>{g+='<line x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--line)"/><text x="'+(m.l-6)+'" y="'+(y(v)+4)+'" text-anchor="end">'+v+'</text>'});
-  [['p','var(--teal)'],['h','var(--navy)'],['f','var(--violet)']].forEach(([k,c])=>{let d='',pen=false;mins.forEach((r,i)=>{if(r[k]==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(r[k]).toFixed(1);pen=true});g+='<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="2.4" stroke-linejoin="round"/>'});
+  [['p','var(--teal)'],['h','var(--navy)'],['f','var(--violet)'],['a','#d0607a']].forEach(([k,c])=>{let d='',pen=false;mins.forEach((r,i)=>{if(r[k]==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(r[k]).toFixed(1);pen=true});g+='<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="2.4" stroke-linejoin="round"/>'});
   g+='<text x="'+m.l+'" y="'+(H-5)+'">'+hm(mins[0].t)+'</text><text x="'+(W-m.r)+'" y="'+(H-5)+'" text-anchor="end">'+hm(mins[n-1].t)+'</text>';
   svg.innerHTML=g;
 }
@@ -849,26 +906,31 @@ function renderWeek(){
   $('#k-dist').textContent=dist==null?'–':Math.round(dist)+' cm';$('#k-dist-s').textContent=dist==null?'Ideal: más de '+S().minDist+' cm':dist>=S().minDist?'Bien: más de '+S().minDist+' cm':'Por debajo de '+S().minDist+' cm';
   $('#k-head').textContent=front==null?'–':Math.round(front)+' %';
   $('#k-fat').textContent=fatg==null?'–':Math.round(fatg);
+  const mix={};h.forEach(x=>{for(const k in x.moodMix||{})if(MOODS[k])mix[k]=(mix[k]||0)+x.moodMix[k]});
+  const mt=Object.values(mix).reduce((a,b)=>a+b,0),parts=MOOD_ORDER.filter(k=>mt&&mix[k]).map(k=>[k,mix[k]/mt]),mtop2=topOf(mix),mavg=wavg(h,'avgMood');
+  $('#mmix').innerHTML=parts.map(([k,f])=>'<i style="flex:'+f.toFixed(4)+';background:'+MOODS[k][2]+'" title="'+MOODS[k][0]+' '+Math.round(f*100)+' %">'+(f>=.07?Math.round(f*100)+' %':'')+'</i>').join('');
+  $('#mleg').innerHTML=parts.length?parts.map(([k,f])=>'<span><i style="background:'+MOODS[k][2]+'"></i>'+MOODS[k][0]+' '+Math.round(f*100)+' %</span>').join(''):'<span>Aún no hay datos de ánimo: usa la cámara.</span>';
+  $('#k-mood').textContent=(mtop2?'Sobre todo: '+MOODS[mtop2][0].toLowerCase():'')+(mavg!=null?' · ánimo medio '+Math.round(mavg)+'/100':'');
   const lab=days.map((x,i)=>'<span class="'+(i===6?'today':'')+'">'+(i===6?'hoy':new Date(x.s).toLocaleDateString('es-ES',{weekday:'short'}).replace('.',''))+'</span>').join('');
   const mx=Math.max(4,...days.map(x=>x.t)),ms=Math.max(1800,...days.map(x=>x.sec));
   $('#bars').innerHTML=days.map(x=>'<div class="b" title="'+x.t+' avisos">'+Object.keys(T).map(k=>x.c[k]?'<i style="height:'+(x.c[k]/mx*85)+'%;background:'+T[k].c+'"></i>':'').join('')+'<em>'+x.t+'</em></div>').join('');
   $('#tbars').innerHTML=days.map(x=>'<div class="b" title="'+dur(x.sec)+'">'+(x.sec?'<i style="height:'+(x.sec/ms*85)+'%;background:var(--teal)"></i>':'')+'<em>'+(x.sec?(x.sec>=3600?(x.sec/3600).toFixed(1).replace('.',',')+' h':Math.round(x.sec/60)+' m'):'0')+'</em></div>').join('');
   $('#days').innerHTML=lab;$('#tdays').innerHTML=lab;
   $('#leg').innerHTML=Object.keys(T).map(k=>'<span><i style="background:'+T[k].c+'"></i>'+T[k].n+'</span>').join('');
-  const TIP={dist:'Aleja la pantalla o el portátil: con el brazo estirado deberías tocarla con la punta de los dedos.',light:'Trabaja con una luz encendida detrás o al lado de la pantalla, no a tu espalda.',post:'Sube la pantalla a la altura de los ojos y apoya los pies en el suelo.',head:'Coloca la pantalla justo delante de ti. Si usas dos monitores, el principal debe quedar centrado.',sleep:'Si te cuesta mantener los ojos abiertos, para: un descanso corto rinde más que forzarte.',fatigue:'Haz pausas cortas cada hora y bebe agua.'};
+  const TIP={mood:'Cuando notes el ceño fruncido, suelta los hombros y respira hondo. Una pausa corta también ayuda.',dist:'Aleja la pantalla o el portátil: con el brazo estirado deberías tocarla con la punta de los dedos.',light:'Trabaja con una luz encendida detrás o al lado de la pantalla, no a tu espalda.',post:'Sube la pantalla a la altura de los ojos y apoya los pies en el suelo.',head:'Coloca la pantalla justo delante de ti. Si usas dos monitores, el principal debe quedar centrado.',sleep:'Si te cuesta mantener los ojos abiertos, para: un descanso corto rinde más que forzarte.',fatigue:'Haz pausas cortas cada hora y bebe agua.'};
   const tips=by.filter(x=>x[1]).slice(0,3);
   $('#tips').innerHTML=tips.length?tips.map(([k,n])=>'<div><b>'+T[k].n+' · '+n+(n===1?' aviso':' avisos')+'</b><p>'+TIP[k]+'</p></div>').join(''):'<div><b>Sin nada que corregir</b><p>Mantén tus pausas: son lo que más ayuda a largo plazo.</p></div>';
   const ls=st.history.filter(x=>!x.sample&&x.mins&&x.mins.length).sort((a,b)=>b.start-a.start)[0];
   lastMins=ls?ls.mins:[];$('#last-s').textContent=ls?new Date(ls.start).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})+', '+hm(ls.start)+' · '+dur(ls.sec)+(ls.live?' · en curso':''):'Aquí verás tu última sesión cuando dure al menos 2 minutos.';
   lineChart(lsvg,lastMins);
-  $('#rows').innerHTML=h.map(x=>'<tr><td>'+new Date(x.start).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})+' '+hm(x.start)+(x.sample?'<span class="tag2">ejemplo</span>':x.live?'<span class="tag2 live">en curso</span>':'')+'</td><td>'+(SRCN[x.src]||esc(x.src))+'</td><td class="n">'+dur(x.sec)+'</td><td class="n">'+total(x.counts)+'</td><td class="n">'+(x.fav==null?'–':x.fav+' %')+'</td><td class="n">'+(x.avgDist==null?'–':Math.round(x.avgDist)+' cm')+'</td><td class="n">'+(x.front==null?'–':x.front+' %')+'</td></tr>').join('')||'<tr><td colspan="7">Sin sesiones en los últimos 7 días.</td></tr>';
+  $('#rows').innerHTML=h.map(x=>'<tr><td>'+new Date(x.start).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})+' '+hm(x.start)+(x.sample?'<span class="tag2">ejemplo</span>':x.live?'<span class="tag2 live">en curso</span>':'')+'</td><td>'+(SRCN[x.src]||esc(x.src))+'</td><td class="n">'+dur(x.sec)+'</td><td class="n">'+total(x.counts)+'</td><td class="n">'+(x.fav==null?'–':x.fav+' %')+'</td><td class="n">'+(x.avgDist==null?'–':Math.round(x.avgDist)+' cm')+'</td><td class="n">'+(x.front==null?'–':x.front+' %')+'</td><td>'+(MOODS[x.topMood]?MOODS[x.topMood][0]:'–')+'</td></tr>').join('')||'<tr><td colspan="8">Sin sesiones en los últimos 7 días.</td></tr>';
   const hs=st.history.some(x=>x.sample);$('#clrs').hidden=!hs;$('#samplenote').hidden=!hs;
 }
 $('#clrs').onclick=()=>{st.history=st.history.filter(x=>!x.sample);save();renderWeek()};
 $('#export').onclick=()=>{
-  const cols=['inicio','fuente','duracion_s','presente_s','avisos','distancia','luz','postura','cabeza','sueno','cansancio','descansos','buena_postura_pct','distancia_media_cm','luz_media','postura_media','cabeza_frente_pct','cabeza_girada_s','cansancio_medio','ejemplo'];
+  const cols=['inicio','fuente','duracion_s','presente_s','avisos','distancia','luz','postura','cabeza','sueno','cansancio','descansos','tension','buena_postura_pct','distancia_media_cm','luz_media','postura_media','cabeza_frente_pct','cabeza_girada_s','cansancio_medio','animo_medio','animo_dominante',...MOOD_ORDER.map(k=>'animo_'+k+'_s'),'ejemplo'];
   const q=v=>v==null?'':typeof v==='string'&&/[",;\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
-  const rows=[...st.history].sort((a,b)=>a.start-b.start).map(x=>{const c=x.counts||{};return[new Date(x.start).toISOString(),x.src,x.sec,x.pres,total(c),c.dist||0,c.light||0,c.post||0,c.head||0,c.sleep||0,c.fatigue||0,c.brk||0,x.fav,x.avgDist,x.avgLight,x.avgPost,x.front,x.turnedSec,x.avgFat,x.sample?1:0].map(q).join(',')});
+  const rows=[...st.history].sort((a,b)=>a.start-b.start).map(x=>{const c=x.counts||{};return[new Date(x.start).toISOString(),x.src,x.sec,x.pres,total(c),c.dist||0,c.light||0,c.post||0,c.head||0,c.sleep||0,c.fatigue||0,c.brk||0,c.mood||0,x.fav,x.avgDist,x.avgLight,x.avgPost,x.front,x.turnedSec,x.avgFat,x.avgMood,x.topMood,...MOOD_ORDER.map(k=>(x.moodMix||{})[k]||0),x.sample?1:0].map(q).join(',')});
   const blob=new Blob(['﻿'+cols.join(',')+'\n'+rows.join('\n')],{type:'text/csv;charset=utf-8'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='fokus-sesiones.csv';document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
 

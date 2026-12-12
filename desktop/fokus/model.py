@@ -17,6 +17,8 @@ ALERTS: dict[str, tuple[str, str, str, str]] = {
               "Llevas varios segundos con los ojos cerrados. Levántate o bebe agua.", "#6a4cc0"),
     "fatigue": ("Cansancio", "Se te ve cansado",
                 "Haz una pausa de 5 minutos: camina un poco o mira por la ventana.", "#a07ce0"),
+    "mood": ("Tensión", "Llevas un rato con el gesto tenso",
+             "Suelta los hombros, relaja la mandíbula y respira hondo tres veces.", "#d0607a"),
 }
 
 # Sensibilidad de los avisos: espera, repetición, nivel de cansancio y ojos cerrados.
@@ -40,7 +42,7 @@ SOURCE_TITLES = {
     "esp": "Sensores ESP32",
 }
 SOURCE_HELP = {
-    "cam": "Recomendado. Mide distancia, luz, postura, cabeza y cansancio con la webcam.",
+    "cam": "Recomendado. Mide distancia, luz, postura, cabeza, cansancio y ánimo con la webcam.",
     "sim": "Sin cámara. Simulas situaciones para ver cómo funciona.",
     "esp": "Distancia, luz y postura con sensores (aquí, simulados). No ve la cabeza ni los ojos.",
 }
@@ -101,3 +103,5 @@ class Reading:
     # orientación de la cabeza en grados: yaw/pitch/roll respecto a tu posición de referencia
     # (+ = hacia tu izquierda / hacia abajo / ladeada a tu izquierda) y cam_yaw/cam_pitch respecto a la cámara
     head: dict[str, float] | None = None
+    # estado de ánimo aproximado (mood.MoodReading) o None si no se ve la cara
+    mood: Any = None
