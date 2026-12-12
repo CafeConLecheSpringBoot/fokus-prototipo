@@ -52,7 +52,7 @@ TIPS = {
 HELP = {
     "dist": "Medimos la separación entre tus pupilas: cuanto más grandes se ven, más cerca estás. "
             "Calibrar con un metro la hace más exacta.",
-    "light": "Es el brillo medio de la imagen de la cámara, de 0 a 100. No son lux: la cámara se ajusta sola.",
+    "light": "Cuánta luz te llega a la cara, de 0 a 100, según la imagen de la cámara. No son lux: la cámara se ajusta sola, así que solo baja cuando de verdad falta luz o la tienes detrás.",
     "post": "Comparamos la posición de tu cabeza con la que tenías al calibrar: si baja, se adelanta o se "
             "inclina, la postura empeora.",
     "head": "Calculamos hacia dónde apunta tu cara: giro a izquierda o derecha, mirar arriba o abajo y ladeo. "
@@ -893,9 +893,11 @@ class MainWindow(QMainWindow):
             out["dist"] = ("off", "Sin datos", "–", "No te vemos.", None)
         if lt is not None:
             ok = lt >= s.min_light
-            word = "Poca luz" if not ok else "Luz justa" if lt < s.min_light + 20 else "Buena luz"
+            back = bool(p["qualityFlags"].get("backlit"))
+            word = ("Contraluz" if back else "Poca luz") if not ok else "Luz justa" if lt < s.min_light + 20 else "Buena luz"
+            hint = ("La luz te viene de detrás y la cara sale oscura. " if back else "") + f"Nivel {lt} de 100."
             out["light"] = ("ok" if ok else "warn", "Bien" if ok else "Corrige", word,
-                            f"Nivel {lt} de 100." + self._wait("light"), lt / 100)
+                            hint + self._wait("light"), lt / 100)
         if ps is not None:
             ok = ps >= s.pos_min
             out["post"] = ("ok" if ok else "warn", "Bien" if ok else "Corrige", "Espalda recta" if ok else "Te encorvas",

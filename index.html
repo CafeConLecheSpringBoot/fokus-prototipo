@@ -121,6 +121,12 @@ input[type=range]{width:100%;accent-color:var(--teal);height:30px}
 .vid .tag{position:absolute;left:10px;top:10px;display:flex;align-items:center;gap:6px;font-size:13px;background:#000b;color:#fff;padding:4px 10px;border-radius:99px}
 .vid .tag i{width:8px;height:8px;border-radius:50%;background:#ef4444}
 .camgrid{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:18px;align-items:start}
+/* Con la cámara encendida y pantalla ancha, la imagen va en una columna fija a la derecha */
+@media(min-width:1240px){#v-ahora:has(>#camcard:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) 340px;column-gap:16px;align-items:start}
+  #v-ahora:has(>#camcard:not([hidden]))>*{grid-column:1}
+  #v-ahora>#camcard:not([hidden]){grid-column:2;grid-row:1/span 30;position:sticky;top:16px;margin:0}
+  #v-ahora>#camcard .camgrid{grid-template-columns:minmax(0,1fr)}
+  #v-ahora>#camcard .vid{max-width:none}}
 .angles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
 .angles div{background:var(--soft);border-radius:10px;padding:8px 10px}
 .angles small{display:block;font-size:12px;color:var(--mute);font-weight:700}
@@ -443,14 +449,24 @@ function headPose(g,base){
   return{yaw:dYaw*sgn(g.off-base.off,1),pitch:dPit*sgn(g.pitch-base.pitch,1),roll:g.roll-(base.roll||0),
     camYaw:g.my!=null?Math.abs(g.my):Math.abs(Math.asin(cl1(g.off/.9)))*57.3,camPitch:g.mp!=null?Math.abs(g.mp):null};
 }
+// La cámara ajusta sola la exposición: con buena luz el brillo medio se queda en ~40-50 y solo baja
+// cuando ya no puede compensar. Se reescala para que eso cuente como luz buena, se mira la cara y se
+// detecta el contraluz (cara mucho más oscura que el fondo). Igual que desktop/fokus/light.py.
+const LT={dark:8,good:38,ratio:.6,minBg:30,cap:30};
+function lightEst(fm,ff){const lv=b=>Math.round(cl((b-LT.dark)/(LT.good-LT.dark))*100);
+  if(ff==null)return[lv(fm),false];const back=fm>=LT.minBg&&ff<LT.ratio*fm,v=lv((fm+ff)/2);return[back?Math.min(v,LT.cap):v,back]}
 function camLoop(){
   if(!cam.on)return;
   if(vid.readyState>=2){
     const c=cam.cv;c.width=64;c.height=48;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(vid,0,0,64,48);
-    const d=x.getImageData(0,0,64,48).data;let s=0;for(let i=0;i<d.length;i+=4)s+=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];
-    const r={light:Math.round(s/(d.length/4)/255*100),dist:null,post:null,face:false,head:null};
+    const d=x.getImageData(0,0,64,48).data,Y=new Float32Array(64*48);let s=0;for(let i=0,j=0;i<d.length;i+=4,j++){Y[j]=(.2126*d[i]+.7152*d[i+1]+.0722*d[i+2])/2.55;s+=Y[j]}
+    const fm=s/Y.length,le=lightEst(fm,null);
+    const r={light:le[0],backlit:false,dist:null,post:null,face:false,head:null};
     if(cam.lm){const res=cam.lm.detectForVideo(vid,performance.now());const L=res.faceLandmarks&&res.faceLandmarks[0];
-      if(L){const W=vid.videoWidth,H=vid.videoHeight,P=i=>({x:L[i].x*W,y:L[i].y*H});const a=P(468),b=P(473),n=P(1),ch=P(152),tp=P(10),lc=P(234),rc=P(454);
+      if(L){{let x0=1,x1=0,y0=1,y1=0;for(const q of L){x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y)}
+          const X0=Math.max(0,Math.floor(x0*64)),X1=Math.min(64,Math.ceil(x1*64)),Y0=Math.max(0,Math.floor(y0*48)),Y1=Math.min(48,Math.ceil(y1*48));
+          if(X1-X0>=2&&Y1-Y0>=2){let fs=0,n=0;for(let yy=Y0;yy<Y1;yy++)for(let xx=X0;xx<X1;xx++){fs+=Y[yy*64+xx];n++}const e=lightEst(fm,fs/n);r.light=e[0];r.backlit=e[1]}}
+        const W=vid.videoWidth,H=vid.videoHeight,P=i=>({x:L[i].x*W,y:L[i].y*H});const a=P(468),b=P(473),n=P(1),ch=P(152),tp=P(10),lc=P(234),rc=P(454);
         const ipd=Math.hypot(a.x-b.x,a.y-b.y),ey=(a.y+b.y)/2,fh=Math.hypot(tp.x-ch.x,tp.y-ch.y);
         let roll=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;if(roll>90)roll-=180;else if(roll<-90)roll+=180;
         const M=res.facialTransformationMatrixes&&res.facialTransformationMatrixes[0]&&res.facialTransformationMatrixes[0].data,dg=180/Math.PI;
@@ -537,7 +553,7 @@ function read(){
   const t=Date.now();
   if(st.source==='cam'){const r=cam.last;if(!r)return{dist:null,light:null,post:null,head:null,present:false,fat:null,flags:{faceDetected:false,cameraReady:false}};
     const present=cam.lm?r.face:true;
-    return{dist:r.dist,light:r.light,post:r.post,head:r.head,present,fat:present&&cam.lm?fatigue(t):null,mood:r.face&&cam.lm?moodState(t):null,flags:{faceDetected:r.face,calibrated:!!st.cal,landmarks:!!cam.lm}}}
+    return{dist:r.dist,light:r.light,post:r.post,head:r.head,present,fat:present&&cam.lm?fatigue(t):null,mood:r.face&&cam.lm?moodState(t):null,flags:{faceDetected:r.face,calibrated:!!st.cal,landmarks:!!cam.lm,backlit:!!r.backlit}}}
   const esp=st.source==='esp',f=esp?{sensors:['HC-SR04','LDR','flex'],simulated:true}:{simulated:true};
   sim.yawns=sim.yawns.filter(x=>x>t-3e5);sim.nods=sim.nods.filter(x=>x>t-3e5);
   if(sim.away)return{dist:null,light:Math.round(jit(sim.l,4)),post:null,head:null,present:false,fat:null,flags:{...f,faceDetected:false}};
@@ -663,7 +679,7 @@ function checks(){
   const s=S(),L=last,now=Date.now();
   const base=(k,name,icon,help)=>({k,name,icon,help,state:'off',pill:'Sin datos',v:'–',h:'',bar:null});
   const out=[base('dist','Distancia','dist','Medimos la separación entre tus pupilas: cuanto más grandes se ven, más cerca estás. Calibrar con un metro la hace más exacta.'),
-    base('light','Luz','light','Es el brillo medio de la imagen de la cámara, de 0 a 100. No son lux: la cámara se ajusta sola a la luz.'),
+    base('light','Luz','light','Cuánta luz te llega a la cara, de 0 a 100, según la imagen de la cámara. No son lux: la cámara se ajusta sola, así que solo baja cuando de verdad falta luz o la tienes detrás.'),
     base('post','Postura','post','Comparamos la posición de tu cabeza con la que tenías al calibrar: si baja, se adelanta o se inclina, la postura empeora.'),
     base('head','Cabeza','head','Calculamos hacia dónde apunta tu cara: giro a izquierda o derecha, mirar arriba o abajo y ladeo. Avisamos si la mantienes girada más de '+s.headMax+'° un rato, porque fuerza el cuello.'),
     base('fatigue','Cansancio','eye','Aprendemos cómo son tus ojos abiertos y vigilamos párpados pesados, parpadeos lentos, bostezos y cabezadas.'),
@@ -673,7 +689,7 @@ function checks(){
   const p=L.p,w=k=>{const x=pending(k,now);return x!=null?' Avisamos en '+x+' s.':''};
   if(p.distanceCm!=null){const ok=p.distanceCm>=s.minDist;Object.assign(out[0],{state:ok?'ok':'warn',pill:ok?'Bien':'Corrige',v:Math.round(p.distanceCm)+' cm',h:(ok?'Buena distancia.':'Demasiado cerca: ideal más de '+s.minDist+' cm.')+w('dist'),bar:cl((p.distanceCm-30)/60)})}
   else if(L.away)out[0].h='No te vemos.';
-  if(p.lightEstimate!=null){const lt=p.lightEstimate,ok=lt>=s.minLight;Object.assign(out[1],{state:ok?'ok':'warn',pill:ok?'Bien':'Corrige',v:lt<s.minLight?'Poca luz':lt<s.minLight+20?'Luz justa':'Buena luz',h:'Nivel '+lt+' de 100.'+w('light'),bar:lt/100})}
+  if(p.lightEstimate!=null){const lt=p.lightEstimate,ok=lt>=s.minLight,back=!!(p.qualityFlags&&p.qualityFlags.backlit);Object.assign(out[1],{state:ok?'ok':'warn',pill:ok?'Bien':'Corrige',v:!ok?(back?'Contraluz':'Poca luz'):lt<s.minLight+20?'Luz justa':'Buena luz',h:(back?'La luz te viene de detrás y la cara sale oscura. ':'')+'Nivel '+lt+' de 100.'+w('light'),bar:lt/100})}
   if(p.postureScore!=null){const ok=p.postureScore>=s.posMin;Object.assign(out[2],{state:ok?'ok':'warn',pill:ok?'Bien':'Corrige',v:ok?'Espalda recta':'Te encorvas',h:(ok?'Cabeza y hombros en su sitio.':'Endereza la espalda y sube la cabeza.')+w('post'),bar:p.postureScore/100})}
   if(L.hi){const hi=L.hi,st2=hi.bad?'warn':'ok';Object.assign(out[3],{state:st2,pill:hi.bad?'Corrige':hi.k==='front'?'Bien':'Atención',v:hi.v,h:hi.h+w('head'),viz:compass(p.headYawDeg,p.headPitchDeg,p.headRollDeg,st2)});if(hi.k!=='front'&&!hi.bad)out[3].state='ok'}
   else if(st.source==='esp')out[3].h='Los sensores no pueden ver tu cabeza.';
