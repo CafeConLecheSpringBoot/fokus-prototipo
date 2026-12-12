@@ -73,4 +73,4 @@ Hace falta conexión a internet la primera vez para descargar el modelo de Media
 - El ánimo es una estimación a partir de la expresión de la cara, no un diagnóstico emocional: una cara seria no significa que estés mal, y hablar o comer mueve los mismos músculos. Solo se guardan la etiqueta y el número, nunca imágenes.
 - En este prototipo, el motor de reglas y el histórico (localStorage) corren en el navegador; en el diseño los asumen Spring Boot y MySQL.
 - Las sesiones marcadas como "ejemplo" en Mi semana son datos de demostración.
-- En la vista de claude.ai la cámara está bloqueada y puede que no se guarden datos: abre el archivo servido en `localhost`.
+- Dentro de una vista previa incrustada la cámara puede estar bloqueada y puede que no se guarden datos: abre el archivo servido en `localhost`.
