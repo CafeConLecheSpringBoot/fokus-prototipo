@@ -15,6 +15,7 @@ from PySide6.QtGui import QImage
 
 from .face import analyze, distance_cm, head_pose, posture_score
 from .fatigue import EyeSample, FatigueTracker
+from .light import estimate as light_estimate
 from .model import Reading
 from .mood import MoodTracker
 from .paths import model_path
@@ -88,8 +89,9 @@ class CameraWorker(QThread):
                 rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
                 h, w = rgb.shape[:2]
                 small = cv2.resize(rgb, (64, 48)).astype(np.float32)
-                light = round(float((small @ weights).mean()) / 255 * 100)
-                r: dict[str, Any] = {"light": light, "face": False, "dist": None, "post": None, "geo": None, "head": None}
+                lum = (small @ weights) / 2.55
+                light, _ = light_estimate(float(lum.mean()))
+                r: dict[str, Any] = {"light": light, "backlit": False, "face": False, "dist": None, "post": None, "geo": None, "head": None}
 
                 if landmarker is not None:
                     ts = max(last_ts + 1, int((now - t0) * 1000))
@@ -101,6 +103,12 @@ class CameraWorker(QThread):
                                  if res.face_blendshapes else None)
                         mat = res.facial_transformation_matrixes[0] if res.facial_transformation_matrixes else None
                         g = analyze(res.face_landmarks[0], w, h, blend, mat)
+                        pts = res.face_landmarks[0]
+                        x0, x1 = (int(min(max(f(p.x for p in pts), 0), 1) * 64) for f in (min, max))
+                        y0, y1 = (int(min(max(f(p.y for p in pts), 0), 1) * 48) for f in (min, max))
+                        if x1 - x0 >= 2 and y1 - y0 >= 2:
+                            r["light"], r["backlit"] = light_estimate(float(lum.mean()),
+                                                                      float(lum[y0:y1, x0:x1].mean()))
                         with self.lock:
                             if self.base is None:
                                 self.base = g
@@ -132,7 +140,8 @@ class CameraWorker(QThread):
             fat = self.tracker.reading(now) if present and self.has_model else None
             mood = self.mood.reading(now) if r["face"] and self.has_model else None
             return Reading(r["dist"], r["light"], r["post"], present, fat,
-                           {"faceDetected": r["face"], "calibrated": bool(self.cal), "landmarks": self.has_model},
+                           {"faceDetected": r["face"], "calibrated": bool(self.cal), "landmarks": self.has_model,
+                            "backlit": r.get("backlit", False)},
                            r["head"], mood)
 
     def preview_state(self) -> dict[str, Any]:

@@ -386,3 +386,28 @@ def test_session_reports_mood_saves_mix_and_warns_when_tense():
 def test_sensors_have_no_mood():
     r = SimSource(esp=True, rng=random.Random(5)).read(0)
     assert r.mood is None
+
+
+# ---- luz ----
+from fokus.light import estimate as light_estimate
+
+
+def test_luz_habitacion_bien_iluminada_cuenta_como_buena():
+    # con exposición automática una habitación con mucha luz da ~45 de brillo medio
+    lv, back = light_estimate(45)
+    assert lv >= 90 and not back
+
+
+def test_luz_habitacion_oscura_avisa():
+    lv, _ = light_estimate(15)
+    assert lv < 35
+
+
+def test_luz_contraluz_detectado():
+    lv, back = light_estimate(60, 25)
+    assert back and lv <= 30
+
+
+def test_luz_cara_bien_iluminada_sin_contraluz():
+    lv, back = light_estimate(45, 50)
+    assert not back and lv >= 90
