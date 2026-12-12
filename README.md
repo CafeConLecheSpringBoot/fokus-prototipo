@@ -65,6 +65,20 @@ Después abre <http://localhost:8765>, pulsa **Configurar** y sigue los pasos. L
 
 Hace falta conexión a internet la primera vez para descargar el modelo de MediaPipe.
 
+### Con cuentas de usuario, para toda la red local
+
+```sh
+python3 servidor/servidor.py
+```
+
+- En este equipo: <http://localhost:8765>. Desde otros dispositivos de la misma red: `https://<ip-de-este-equipo>:8443`. La primera vez el navegador avisa de que el certificado no es oficial (lo genera el propio servidor); hay que aceptarlo para seguir. Por HTTPS la cámara funciona también en esos dispositivos.
+- Cada persona crea su cuenta con usuario y contraseña. Sus ajustes, calibración e historial se guardan en el servidor y los ve desde cualquier dispositivo.
+- Las contraseñas se guardan con scrypt, nunca en claro. La cara se sigue analizando en el navegador de cada uno: al servidor solo llegan números.
+- Los datos van en una base SQLite en `~/.local/share/fokus-web/` (se cambia con `--datos`). El servidor solo sirve `index.html`; el resto del repositorio no queda a la vista.
+- Pruebas: `python3 servidor/test_servidor.py`. Solo usa la biblioteca estándar de Python.
+
+Abierta sin este servidor (con `http.server` o como archivo), la web funciona como antes y guarda los datos en el navegador.
+
 ## Limitaciones
 
 - La distancia sin calibrar puede desviarse varios centímetros (riesgo R1).

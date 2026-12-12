@@ -193,6 +193,23 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .steps i{height:5px;flex:1;border-radius:3px;background:var(--line)}
 .steps i.on{background:var(--teal)}
 .dlg h2{font-size:26px;line-height:1.15;margin-bottom:8px}
+/* cuentas */
+#auth{background:var(--bg);z-index:40}
+#auth .dlg{width:min(420px,100%);box-shadow:0 10px 40px #0002}
+#auth .logo{color:var(--ink);margin:0 0 18px}
+.fld{display:grid;gap:6px;margin-bottom:14px}
+.fld label{font-weight:600;font-size:15px}
+.fld input{min-height:46px;border:1px solid var(--line);border-radius:10px;padding:0 14px;font:inherit;font-size:16px;background:var(--card);color:var(--ink)}
+.fld input:focus{outline:2px solid var(--teal);outline-offset:1px}
+.fld small{color:var(--mute);font-size:13px}
+.aerr{color:var(--red);font-weight:600;font-size:14px;min-height:20px;margin:-4px 0 10px}
+.aswitch{margin-top:14px;font-size:15px;color:var(--mute);text-align:center}
+.aswitch button{background:none;border:0;color:var(--teal);font:inherit;font-weight:700;cursor:pointer;padding:4px}
+.who{display:flex;align-items:center;gap:8px;color:#dfe9f2;font-size:14px;padding:10px 12px;margin-top:8px;border-radius:10px;background:#ffffff0f}
+.who b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who button{background:none;border:1px solid #ffffff33;color:#dfe9f2;border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.who button:hover{background:#ffffff14}
+@media(max-width:760px){.who{display:none}}
 .dlg .lead{font-size:17px;color:var(--mute);margin-bottom:18px}
 .feat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}
 .feat div{display:flex;gap:10px;align-items:flex-start;background:var(--soft);border-radius:12px;padding:12px}
@@ -249,6 +266,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   <a href="#ahora" data-v="ahora"><svg><use href="#i-home"/></svg>Ahora</a>
   <a href="#semana" data-v="semana"><svg><use href="#i-week"/></svg>Mi semana</a>
   <a href="#ajustes" data-v="ajustes"><svg><use href="#i-gear"/></svg>Ajustes</a>
+  <div class="who" id="who" hidden><span aria-hidden="true">👤</span><b id="who-n"></b><button id="who-out">Salir</button></div>
   <div class="priv"><svg><use href="#i-lock"/></svg><span>La cámara se analiza en tu equipo. No se graba ni se envía nada.</span></div>
 </nav>
 <main>
@@ -366,12 +384,50 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 </div>
 
 <div class="ov" id="wiz" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="wz-t"><div class="steps" id="wz-steps"></div><div id="wz-body"></div></div></div>
-<div class="ov" id="confirm" hidden><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="cf-t" style="width:min(440px,100%)"><h2 id="cf-t">¿Borrar todo el historial?</h2><p class="lead">Se eliminarán todas las sesiones y avisos guardados en este navegador. No se puede deshacer.</p><div class="acts"><button class="btn" id="cf-no">Cancelar</button><button class="btn pri" id="cf-yes" style="background:var(--red);border-color:var(--red)">Borrar</button></div></div></div>
+<div class="ov" id="auth" hidden><form class="dlg" id="a-form" aria-labelledby="a-t" novalidate>
+  <div class="logo">fokus<b>.</b></div>
+  <h2 id="a-t">Entra en tu cuenta</h2><p class="lead" id="a-lead">Tus sesiones y ajustes se guardan en tu cuenta, y los ves desde cualquier dispositivo de la red.</p>
+  <div class="fld"><label for="a-u">Usuario</label><input id="a-u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="32"><small id="a-uh" hidden>De 3 a 32 caracteres: letras sin tilde, números, punto o guion.</small></div>
+  <div class="fld"><label for="a-p">Contraseña</label><input id="a-p" name="password" type="password" autocomplete="current-password" required><small id="a-ph" hidden>Al menos 8 caracteres.</small></div>
+  <p class="aerr" id="a-err" role="alert"></p>
+  <button class="btn pri" id="a-go" type="submit" style="width:100%">Entrar</button>
+  <p class="aswitch"><span id="a-q">¿Aún no tienes cuenta?</span> <button type="button" id="a-sw">Crear una</button></p>
+  <p class="muted" style="margin-top:14px;font-size:13px;text-align:center">La cámara se analiza en tu dispositivo. A la cuenta solo llegan números: ajustes y resúmenes de tus sesiones.</p>
+</form></div>
+<div class="ov" id="confirm" hidden><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="cf-t" style="width:min(440px,100%)"><h2 id="cf-t">¿Borrar todo el historial?</h2><p class="lead">Se eliminarán todas las sesiones y avisos guardados. No se puede deshacer.</p><div class="acts"><button class="btn" id="cf-no">Cancelar</button><button class="btn pri" id="cf-yes" style="background:var(--red);border-color:var(--red)">Borrar</button></div></div></div>
 <video id="vid" muted playsinline hidden></video>
 <div id="toasts" aria-live="assertive"></div>
 
 <script>
-{
+/* ---------- cuentas: solo si la web la sirve servidor/servidor.py ---------- */
+async function fokusGate(start){
+  const q=s=>document.querySelector(s);
+  let r=null;
+  try{if(location.protocol.startsWith('http'))r=await fetch('api/yo',{credentials:'same-origin',cache:'no-store'})}catch(e){r=null}
+  const isApi=r&&(r.status===200||r.status===401)&&(r.headers.get('content-type')||'').includes('json');
+  if(!isApi)return start(null);                   // sin servidor: como siempre, en este navegador
+  const go=async u=>{let d=null;try{const x=await fetch('api/datos',{credentials:'same-origin',cache:'no-store'});if(x.status===401)return ask();d=(await x.json()).datos}catch(e){}
+    q('#auth').hidden=true;start({user:u,data:d})};
+  if(r.status===200)return go((await r.json()).usuario);
+  ask();
+  function ask(){
+    let mode='in';const f=q('#a-form'),err=q('#a-err');q('#auth').hidden=false;
+    const paint=()=>{const up=mode==='up';q('#a-t').textContent=up?'Crea tu cuenta':'Entra en tu cuenta';q('#a-go').textContent=up?'Crear cuenta':'Entrar';
+      q('#a-q').textContent=up?'¿Ya tienes cuenta?':'¿Aún no tienes cuenta?';q('#a-sw').textContent=up?'Entrar':'Crear una';
+      q('#a-uh').hidden=q('#a-ph').hidden=!up;q('#a-p').autocomplete=up?'new-password':'current-password';err.textContent=''};
+    paint();q('#a-u').focus();
+    q('#a-sw').onclick=()=>{mode=mode==='in'?'up':'in';paint();q('#a-u').focus()};
+    f.onsubmit=async e=>{e.preventDefault();const u=q('#a-u').value.trim().toLowerCase(),p=q('#a-p').value;
+      if(!u||!p){err.textContent='Escribe usuario y contraseña.';return}
+      q('#a-go').disabled=true;err.textContent='';
+      try{const x=await fetch(mode==='up'?'api/registro':'api/entrar',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({usuario:u,clave:p})});
+        const j=await x.json().catch(()=>({}));
+        if(!x.ok){err.textContent=j.error||'No se ha podido. Inténtalo de nuevo.';q('#a-go').disabled=false;return}
+        q('#a-p').value='';q('#a-go').disabled=false;go(j.usuario)}
+      catch(e2){err.textContent='No hay conexión con el servidor de Fokus.';q('#a-go').disabled=false}};
+  }
+}
+fokusGate(function fokusApp(ACC){
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ico=id=>'<svg><use href="#i-'+id+'"/></svg>';
@@ -412,13 +468,26 @@ function seed(){const out=[],now=new Date(),d=[[3,1,2,1,108,82,66,78,22],[5,2,1,
       avgDist:r[6],front:i%4==3?null:r[7],avgFat:i%4==3?null:r[8],avgPost:r[5]-6,sample:true,mins:[],...(i%4==3?{}:{avgMood:SM[i][0],topMood:SM[i][1],moodMix:SM[i][2]})})});return out}
 const SM=[[58,'calm',{calm:3600,happy:1500,focus:1200,tense:180}],[47,'focus',{focus:3900,calm:2600,tense:1100,happy:500}],[63,'happy',{happy:2500,calm:2300,focus:800}],[50,'calm',{}],[66,'happy',{happy:1900,calm:1500,surprise:200}],[44,'focus',{focus:3000,tense:1700,calm:1900,low:600}]];
 let canStore=true;try{localStorage.setItem('fokus.t','1');localStorage.removeItem('fokus.t')}catch(e){canStore=false}
+if(ACC)canStore=true;   // con cuenta se guarda en el servidor
 let st={settings:{...DEF},cal:null,source:'sim',history:null,welcomed:false};
-try{let j=canStore&&JSON.parse(localStorage.getItem(KEY)||'null');
-  if(!j&&canStore){const o=JSON.parse(localStorage.getItem('fokus.v1')||'null');if(o)j={cal:o.cal,source:o.source,history:(o.history||[]).map((x,i)=>({...x,id:'v1-'+i+'-'+x.start}))}}
+try{let j=ACC?ACC.data:canStore&&JSON.parse(localStorage.getItem(KEY)||'null');
+  // primera vez con cuenta: ofrece pasar lo que hubiera guardado en este navegador
+  if(ACC&&!j){const loc=JSON.parse(localStorage.getItem(KEY)||'null');const real=loc&&Array.isArray(loc.history)&&loc.history.some(x=>!x.sample);
+    if(real&&confirm('Este navegador tiene sesiones guardadas sin cuenta. ¿Quieres pasarlas a la cuenta «'+ACC.user+'»?'))j=loc}
+  if(!j&&canStore&&!ACC){const o=JSON.parse(localStorage.getItem('fokus.v1')||'null');if(o)j={cal:o.cal,source:o.source,history:(o.history||[]).map((x,i)=>({...x,id:'v1-'+i+'-'+x.start}))}}
   if(j)st={...st,...j,settings:{...DEF,...(j.settings||{})}}}catch(e){}
 if(!Array.isArray(st.history))st.history=seed();
 st.history.forEach(x=>{if(x.live)x.live=false});
-const save=()=>{if(!canStore)return;try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){/* lleno: recorta los minutos de las sesiones antiguas */st.history.slice(0,-5).forEach(x=>x.mins=[]);try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e2){}}};
+let upT=null,upBusy=false,upAgain=false;
+async function upload(keep){if(upBusy&&!keep){upAgain=true;return}upBusy=true;
+  try{const x=await fetch('api/datos',{method:'PUT',credentials:'same-origin',keepalive:!!keep,headers:{'Content-Type':'application/json'},body:JSON.stringify(st)});
+    if(x.status===401){toast('Tu sesión ha caducado','Vuelve a entrar para seguir guardando.','var(--red)');setTimeout(()=>location.reload(),2500)}
+    else if(x.status===413){st.history.slice(0,-5).forEach(h=>h.mins=[]);upAgain=true}}
+  catch(e){/* sin conexión: se reintenta en el próximo guardado */}
+  upBusy=false;if(upAgain){upAgain=false;clearTimeout(upT);upT=setTimeout(upload,1500)}}
+if(ACC)addEventListener('pagehide',()=>{if(upT){clearTimeout(upT);upT=null;upload(true)}});
+const save=()=>{if(ACC){clearTimeout(upT);upT=setTimeout(()=>{upT=null;upload()},1200);return}
+  if(!canStore)return;try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){/* lleno: recorta los minutos de las sesiones antiguas */st.history.slice(0,-5).forEach(x=>x.mins=[]);try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e2){}}};
 const S=()=>st.settings;
 
 /* ---------- avisos emergentes y sonido ---------- */
@@ -956,9 +1025,13 @@ function route(){const v=V.includes(location.hash.slice(1))?location.hash.slice(
 addEventListener('hashchange',route);
 
 $('#nostore').hidden=canStore;if(!canStore)$('#store-n').textContent='Esta vista no permite guardar datos: se pierden al cerrar la página. Abre Fokus en tu navegador para conservarlos.';
+if(ACC){$('#who').hidden=false;$('#who-n').textContent=ACC.user;
+  $('#who-out').onclick=async()=>{if(ses&&!confirm('Hay una sesión en curso. ¿Salir igualmente? Se guardará hasta este momento.'))return;
+    try{if(ses)end()}catch(e){}
+    clearTimeout(upT);await upload();await fetch('api/salir',{method:'POST',credentials:'same-origin'}).catch(()=>{});location.reload()}}
 syncSettings();syncSliders();renderWeek();renderAlerts();route();render();
 $('#welcome').hidden=!!st.welcomed;
-}
+});
 </script>
 </body>
 </html>
