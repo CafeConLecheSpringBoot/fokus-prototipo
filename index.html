@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fokus</title>
-<meta name="claude:search" content="Fokus es una app local de ergonomía y productividad: con la webcam o en modo demostración te dice de un vistazo si estás a buena distancia, con buena luz, bien sentado, con la cabeza de frente y despierto, y te avisa con consejos claros. Incluye asistente de configuración y calibración, Pomodoro con anillo de progreso, avisos que se pueden silenciar y un resumen semanal guardado en el navegador. Diseño limpio con barra lateral azul marino y acentos turquesa.">
+<meta name="description" content="Fokus es una app local de ergonomía y productividad: con la webcam o en modo demostración te dice de un vistazo si estás a buena distancia, con buena luz, bien sentado, con la cabeza de frente y despierto, y te avisa con consejos claros. Incluye asistente de configuración y calibración, Pomodoro con anillo de progreso, avisos que se pueden silenciar y un resumen semanal guardado en el navegador. Diseño limpio con barra lateral azul marino y acentos turquesa.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -781,7 +781,7 @@ function setButtons(){
   $('#demo-note').textContent=st.source==='esp'?'Estás usando los sensores ESP32 simulados. Mueve los controles para probar distancia, luz y postura.':'Simula situaciones y mira cómo responde Fokus. Los avisos saltan cuando el problema dura unos segundos.';
 }
 async function begin(){
-  if(st.source==='cam'){placeVideo($('#camslot'));try{await startCam()}catch(e){toast('No podemos usar la cámara',(e&&e.name==='NotAllowedError'?'Has denegado el permiso. ':'')+'Seguimos en modo demostración. Si estás en la vista de claude.ai, abre el archivo en tu navegador para usar la cámara.','var(--red)');st.source='sim';save();syncSettings()}}
+  if(st.source==='cam'){placeVideo($('#camslot'));try{await startCam()}catch(e){toast('No podemos usar la cámara',(e&&e.name==='NotAllowedError'?'Has denegado el permiso. ':'')+'Seguimos en modo demostración. Si la página va dentro de una vista previa, ábrela directamente en tu navegador para usar la cámara.','var(--red)');st.source='sim';save();syncSettings()}}
   newSes();for(const k in ema)ema[k]=null;last=null;clearInterval(clock);clock=setInterval(tick,1000);renderAlerts();render();tick();
 }
 function end(){
@@ -845,7 +845,7 @@ $('#wiz').addEventListener('click',async e=>{
   if(act==='next'){wz.step=1;renderWiz()}
   if(act==='back'){wz.step=Math.max(0,wz.step-1);if(wz.step<2&&!ses&&cam.on)stopCam();renderWiz()}
   if(act==='choose'){if(ses)end();st.source=wz.choice;save();syncSettings();
-    if(wz.choice==='cam'){wz.step=2;cam.err=null;renderWiz();try{await startCam()}catch(err){cam.err=(err&&err.name==='NotAllowedError'?'No tenemos permiso para usar la cámara. Actívalo en la barra del navegador y vuelve a intentarlo.':'No podemos usar la cámara aquí. En la vista de claude.ai está bloqueada: abre el archivo en tu navegador.')}
+    if(wz.choice==='cam'){wz.step=2;cam.err=null;renderWiz();try{await startCam()}catch(err){cam.err=(err&&err.name==='NotAllowedError'?'No tenemos permiso para usar la cámara. Actívalo en la barra del navegador y vuelve a intentarlo.':'No podemos usar la cámara aquí. Si la página va dentro de otra (una vista previa), está bloqueada: ábrela directamente en tu navegador.')}
       watchWiz();renderWiz()}
     else{wz.step=3;renderWiz()}}
   if(act==='demo'){st.source='sim';save();syncSettings();wz.step=3;renderWiz()}
