@@ -74,6 +74,9 @@ class RuleEngine:
             ("sleep", ec, ec is not None and ec >= s.sleep_s, ec is not None and ec < 0.3, 0, 15),
             ("fatigue", fs, fs is not None and fs >= s.fat_max, fs is not None and fs < s.fat_max - 10,
              20, 300),
+            # gesto tenso mantenido 2 minutos; como mucho un aviso cada 15 minutos
+            ("mood", p.get("moodLabel"), p.get("moodLabel") == "tense",
+             p.get("moodLabel") not in (None, "tense"), 120, 900),
         ]
         for key, value, bad, ok, persist, cooldown in checks:
             if self.check(key, value, bad, ok, now, persist, cooldown):

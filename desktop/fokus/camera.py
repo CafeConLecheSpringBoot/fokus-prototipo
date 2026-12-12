@@ -16,6 +16,7 @@ from PySide6.QtGui import QImage
 from .face import analyze, distance_cm, head_pose, posture_score
 from .fatigue import EyeSample, FatigueTracker
 from .model import Reading
+from .mood import MoodTracker
 from .paths import model_path
 
 FPS = 10
@@ -34,6 +35,7 @@ class CameraWorker(QThread):
         # las calibraciones de la v0.1 no tienen la referencia de la cabeza: se toma al ver la cara
         self.base = base if base and "off" in base else None
         self.tracker = FatigueTracker()
+        self.mood = MoodTracker()
         self.lock = threading.Lock()
         self.last: dict[str, Any] | None = None
         self.has_model = False
@@ -105,6 +107,7 @@ class CameraWorker(QThread):
                             r.update(face=True, geo=g, dist=distance_cm(g["ipd"], w, self.cal),
                                      post=posture_score(g, self.base), head=head_pose(g, self.base))
                             self.tracker.feed(EyeSample(g["lid"], g["ear"], g["jaw"], g["pitch"], g["yaw"]), now)
+                            self.mood.feed(blend, g["jaw"], now)
                     else:
                         with self.lock:
                             self.tracker.lost_face()
@@ -127,9 +130,10 @@ class CameraWorker(QThread):
                 return Reading(None, None, None, False, None, {"faceDetected": False, "cameraReady": False})
             present = r["face"] if self.has_model else True
             fat = self.tracker.reading(now) if present and self.has_model else None
+            mood = self.mood.reading(now) if r["face"] and self.has_model else None
             return Reading(r["dist"], r["light"], r["post"], present, fat,
                            {"faceDetected": r["face"], "calibrated": bool(self.cal), "landmarks": self.has_model},
-                           r["head"])
+                           r["head"], mood)
 
     def preview_state(self) -> dict[str, Any]:
         """Para el asistente de calibración: ¿se ve la cara, de frente y con luz?"""
@@ -150,4 +154,5 @@ class CameraWorker(QThread):
                         "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
             self.base = g
             self.tracker.reset()
+            self.mood.reset()
             return self.cal

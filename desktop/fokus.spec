@@ -5,7 +5,7 @@ import sys
 
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 datas = [("fokus/assets/face_landmarker.task", "fokus/assets")] + collect_data_files("mediapipe")
 binaries = collect_dynamic_libs("mediapipe")

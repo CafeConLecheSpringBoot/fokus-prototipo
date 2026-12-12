@@ -209,10 +209,60 @@ class HeadCompass(QWidget):
         p.drawLine(QPointF(-4, -2), QPointF(4, -2))
 
 
+class MoodFace(QWidget):
+    """Una carita que cambia de gesto con el ánimo detectado (cejas y boca)."""
+
+    # (curva de la boca: + sonrisa / - tristeza, inclinación de cejas, ojos abiertos de más, boca abierta)
+    SHAPES = {"happy": (6, 0, 0, 0), "calm": (1.5, 0, 0, 0), "focus": (0, 2.5, 0, 0), "tense": (-1.5, 4.5, 0, 0),
+              "low": (-5, -3, 0, 0), "surprise": (0, -1, 1, 1)}
+
+    def __init__(self):
+        super().__init__()
+        self.setFixedSize(56, 56)
+        self.mood: str | None = None
+        self.color = LINE
+
+    def set(self, mood: str | None, color: str) -> None:
+        self.mood, self.color = mood, color
+        self.update()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(QPen(QColor(LINE), 1))
+        p.setBrush(QColor(SOFT))
+        p.drawEllipse(QPointF(28, 28), 25, 25)
+        if self.mood is None:
+            return
+        smile, brow, wide, opened = self.SHAPES.get(self.mood, self.SHAPES["calm"])
+        p.setBrush(QColor(self.color))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.drawEllipse(QPointF(28, 28), 19, 19)
+        white = QColor("white")
+        p.setBrush(white)
+        er = 3.2 if wide else 2.4
+        p.drawEllipse(QPointF(21, 25), er, er)
+        p.drawEllipse(QPointF(35, 25), er, er)
+        pen = QPen(white, 2.2)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        p.setPen(pen)
+        # cejas: brow > 0 baja el centro (ceño), < 0 lo sube (tristeza / sorpresa)
+        p.drawLine(QPointF(17, 19 - (3 if wide else 0)), QPointF(25, 19 + brow / 2 - (3 if wide else 0)))
+        p.drawLine(QPointF(39, 19 - (3 if wide else 0)), QPointF(31, 19 + brow / 2 - (3 if wide else 0)))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        if opened:
+            p.setBrush(white)
+            p.drawEllipse(QPointF(28, 36), 3.2, 4)
+            return
+        path = QPainterPath(QPointF(21, 35))
+        path.quadTo(QPointF(28, 35 + smile), QPointF(35, 35))
+        p.drawPath(path)
+
+
 class CheckTile(QFrame):
     """Una comprobación: nombre, estado (Bien / Corrige…), valor en palabras, explicación y ayuda plegada."""
 
-    def __init__(self, name: str, help_text: str, compass: bool = False):
+    def __init__(self, name: str, help_text: str, compass: bool = False, face: bool = False):
         super().__init__()
         self.setObjectName("card")
         v = QVBoxLayout(self)
@@ -230,6 +280,9 @@ class CheckTile(QFrame):
         self.compass = HeadCompass() if compass else None
         if self.compass:
             row.addWidget(self.compass)
+        self.face = MoodFace() if face else None
+        if self.face:
+            row.addWidget(self.face)
         v.addLayout(row)
         self.hint = label("", "muted", wrap=True)
         self.hint.setMinimumHeight(34)
@@ -550,10 +603,44 @@ class BarsChart(QWidget):
             p.drawText(QRectF(x0 - 6, h - 18, bw + 12, 16), Qt.AlignmentFlag.AlignCenter, name)
 
 
-class LineChart(QWidget):
-    """Series de 0 a 100 minuto a minuto (postura, cabeza de frente, cansancio)."""
+class MoodMix(QWidget):
+    """Barra apilada con el porcentaje de tiempo de cada ánimo."""
 
-    SERIES = (("p", TEAL), ("h", NAVY), ("f", VIOLET))
+    def __init__(self):
+        super().__init__()
+        self.parts: list[tuple[str, float, str]] = []   # (nombre, fracción, color)
+        self.setMinimumHeight(30)
+
+    def update_data(self, parts: list[tuple[str, float, str]]) -> None:
+        self.parts = parts
+        self.update()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = self.width(), self.height()
+        path = QPainterPath()
+        path.addRoundedRect(QRectF(0, 0, w, h), 8, 8)
+        p.setClipPath(path)
+        p.fillRect(QRectF(0, 0, w, h), QColor(SOFT))
+        x = 0.0
+        f = QFont()
+        f.setPixelSize(12)
+        f.setBold(True)
+        p.setFont(f)
+        for name, frac, color in self.parts:
+            bw = w * frac
+            p.fillRect(QRectF(x, 0, bw + 0.5, h), QColor(color))
+            if bw > 44:
+                p.setPen(QColor("white"))
+                p.drawText(QRectF(x, 0, bw, h), Qt.AlignmentFlag.AlignCenter, f"{round(frac * 100)} %")
+            x += bw
+
+
+class LineChart(QWidget):
+    """Series de 0 a 100 minuto a minuto (postura, cabeza de frente, cansancio, ánimo)."""
+
+    SERIES = (("p", TEAL), ("h", NAVY), ("f", VIOLET), ("a", "#d0607a"))
 
     def __init__(self):
         super().__init__()
