@@ -97,7 +97,7 @@ public class MainWindow {
         Region grow = new Region();
         VBox.setVgrow(grow, Priority.ALWAYS);
         side.getChildren().addAll(logo, tag, navBox, grow, sideSource,
-                Ui.wrap("Versión 1.0 · Java " + System.getProperty("java.version"), ""));
+                Ui.wrap("Versión 0.4 · Java " + System.getProperty("java.version"), ""));
 
         pages[0] = scroll(now.root);
         pages[1] = scroll(week.root);

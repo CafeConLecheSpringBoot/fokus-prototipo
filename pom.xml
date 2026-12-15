@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Fokus v1.0: aplicación de escritorio en Java 8 con JavaFX.
+<!-- Fokus v0.4: aplicación de escritorio en Java 8 con JavaFX.
      JavaFX viene incluido en el JDK (Liberica JDK 8 Full o Zulu 8 FX), por eso no aparece como dependencia. -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -8,7 +8,7 @@
 
   <groupId>fokus</groupId>
   <artifactId>fokus</artifactId>
-  <version>1.0.0</version>
+  <version>0.4.0</version>
   <packaging>jar</packaging>
   <name>Fokus</name>
 

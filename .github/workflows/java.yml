@@ -1,0 +1,48 @@
+# Generado con IA. Compila, pasa los tests y publica fokus.jar.
+name: Java
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Java 8 con JavaFX incluido (como Liberica JDK 8 Full en local)
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "8"
+          java-package: jdk+fx
+          cache: maven
+
+      - name: Compilar y probar
+        run: mvn -B test package
+
+      - name: Prueba rápida sin ventana
+        run: java -jar target/fokus.jar --selftest
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fokus-jar
+          path: target/fokus.jar
+
+      - name: Publicar la versión
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist/Fokus
+          cp target/fokus.jar dist/Fokus/
+          cp -r camara dist/Fokus/
+          (cd dist && zip -r Fokus-${GITHUB_REF_NAME}.zip Fokus)
+          gh release create "$GITHUB_REF_NAME" "dist/Fokus-${GITHUB_REF_NAME}.zip" target/fokus.jar \
+            --title "Fokus $GITHUB_REF_NAME" --generate-notes
