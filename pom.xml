@@ -61,7 +61,7 @@
               <createDependencyReducedPom>false</createDependencyReducedPom>
               <transformers>
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                  <mainClass>fokus.App</mainClass>
+                  <mainClass>fokus.Main</mainClass>
                 </transformer>
               </transformers>
             </configuration>

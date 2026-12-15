@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Punto de entrada de Fokus.
+ * La aplicación JavaFX de Fokus. El jar arranca por {@link Main}:
  *
  * <ul>
  *   <li>{@code java -jar fokus.jar}: abre la aplicación (JavaFX).</li>
@@ -30,12 +30,7 @@ public class App extends Application {
     private MainWindow window;
 
     public static void main(String[] args) {
-        for (String a : args) {
-            if ("--selftest".equals(a)) {
-                System.exit(selfTest() ? 0 : 1);
-            }
-        }
-        launch(args);
+        Main.main(args);
     }
 
     @Override
