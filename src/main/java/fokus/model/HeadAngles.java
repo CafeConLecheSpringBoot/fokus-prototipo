@@ -1,4 +1,3 @@
-// Código generado con IA a partir de desktop/fokus/face.py (v0.3.1). Revisar antes de entregar.
 package fokus.model;
 
 /**

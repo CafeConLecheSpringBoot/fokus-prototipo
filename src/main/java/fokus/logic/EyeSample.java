@@ -1,4 +1,3 @@
-// Código generado con IA a partir de desktop/fokus/fatigue.py (v0.3.1). Revisar antes de entregar.
 package fokus.logic;
 
 /** Datos de ojos, boca y cabeza de un fotograma, para el detector de cansancio. */

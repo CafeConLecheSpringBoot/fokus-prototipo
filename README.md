@@ -71,7 +71,7 @@ Los tests están en `src/test/java` (JUnit 4, `mvn test`).
 
 ## Uso de IA
 
-El paso de Python a Java (versión 0.4) se hizo con ayuda de una herramienta de IA. Cada fichero generado lo indica en su primera línea, junto con el fichero de Python del que sale.
+El paso de Python a Java (versión 0.4) se hizo con ayuda de una herramienta de IA.
 
 ## Versiones anteriores
 

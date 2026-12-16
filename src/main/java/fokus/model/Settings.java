@@ -1,4 +1,3 @@
-// Código generado con IA a partir de desktop/fokus/model.py (v0.3.1). Revisar antes de entregar.
 package fokus.model;
 
 import java.util.LinkedHashMap;

@@ -1,4 +1,3 @@
-// Código generado con IA a partir de desktop/fokus/session.py (v0.3.1). Revisar antes de entregar.
 package fokus.session;
 
 import fokus.model.HeadInfo;

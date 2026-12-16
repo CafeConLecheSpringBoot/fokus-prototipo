@@ -1,4 +1,3 @@
-// Código generado con IA a partir de desktop/fokus/model.py (v0.3.1). Revisar antes de entregar.
 package fokus.model;
 
 /** Sensibilidad de los avisos: cuánto tiene que durar un problema y cada cuánto se repite el aviso. */

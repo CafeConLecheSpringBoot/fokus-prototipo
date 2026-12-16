@@ -1,4 +1,3 @@
-// Código generado con IA a partir de desktop/fokus/ui/main_window.py (v0.3.1). Revisar antes de entregar.
 package fokus.ui;
 
 import fokus.model.Sensitivity;

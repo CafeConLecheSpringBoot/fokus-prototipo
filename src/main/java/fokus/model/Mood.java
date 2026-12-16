@@ -1,4 +1,3 @@
-// Código generado con IA a partir de desktop/fokus/mood.py (v0.3.1). Revisar antes de entregar.
 package fokus.model;
 
 /** Estados de ánimo que Fokus distingue por la expresión de la cara. No es un diagnóstico. */

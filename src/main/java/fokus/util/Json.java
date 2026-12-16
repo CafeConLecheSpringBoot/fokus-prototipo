@@ -1,4 +1,3 @@
-// Código generado con IA. Revisar antes de entregar.
 package fokus.util;
 
 import java.util.ArrayList;

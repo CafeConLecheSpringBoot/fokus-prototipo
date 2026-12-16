@@ -1,4 +1,3 @@
-// Código generado con IA a partir de desktop/fokus/__main__.py (v0.3.1). Revisar antes de entregar.
 package fokus;
 
 import fokus.model.Settings;

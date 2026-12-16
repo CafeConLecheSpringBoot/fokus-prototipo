@@ -8,7 +8,6 @@ postura, cabeza, cansancio, ánimo, luz) se hacen en Java.
 El vídeo no se guarda ni se envía a ningún sitio: solo salen números y, con --preview, una
 miniatura de 160x120 para la vista previa de la ventana.
 
-Código generado con IA a partir de desktop/fokus/camera.py (v0.3.1). Revisar antes de entregar.
 Librerías externas: OpenCV (Apache 2.0), MediaPipe (Apache 2.0), NumPy (BSD).
 """
 import argparse
