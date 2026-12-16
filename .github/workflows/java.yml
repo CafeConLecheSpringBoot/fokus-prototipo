@@ -44,5 +44,10 @@ jobs:
           cp target/fokus.jar dist/Fokus/
           cp -r camara dist/Fokus/
           (cd dist && zip -r Fokus-${GITHUB_REF_NAME}.zip Fokus)
-          gh release create "$GITHUB_REF_NAME" "dist/Fokus-${GITHUB_REF_NAME}.zip" target/fokus.jar \
-            --title "Fokus $GITHUB_REF_NAME" --generate-notes
+          # Si la versión ya existe (por ejemplo, al mover la etiqueta), se sustituyen sus ficheros.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "dist/Fokus-${GITHUB_REF_NAME}.zip" target/fokus.jar --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "dist/Fokus-${GITHUB_REF_NAME}.zip" target/fokus.jar \
+              --title "Fokus $GITHUB_REF_NAME" --generate-notes
+          fi
